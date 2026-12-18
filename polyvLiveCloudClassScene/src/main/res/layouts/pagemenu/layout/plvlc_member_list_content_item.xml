@@ -43,18 +43,16 @@
                 android:textSize="14sp"
                 tools:text="username" />
 
-            <com.easefun.polyv.livecommon.ui.widget.PLVRoundRectGradientTextView
+            <TextView
                 android:id="@+id/plvlc_member_list_actor_tv"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:maxLines="1"
-                android:paddingHorizontal="6dp"
+                android:maxLines="2"
+                android:maxWidth="200dp"
+                android:ellipsize="end"
                 android:textColor="#FFFFFF"
                 android:textSize="10sp"
-                app:plvGradientColors="#EB6165"
-                app:plvGradientOrientation="leftRight"
-                app:plvRadius="7dp"
                 tools:text="actor" />
 
         </LinearLayout>

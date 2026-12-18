@@ -11,6 +11,13 @@
         android:scaleType="fitXY"
         android:visibility="gone" />
 
+    <ImageView
+        android:id="@+id/plvsa_mix_canvas_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <!--推流和连麦列表-->
     <com.easefun.polyv.livecommon.ui.widget.PLVMultiModeRecyclerViewLayout
         android:id="@+id/plvsa_streamer_rv_layout"
@@ -18,4 +25,17 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:overScrollMode="never" />
+
+    <TextView
+        android:id="@+id/plvsa_right_list_toggle"
+        android:layout_width="32dp"
+        android:layout_height="44dp"
+        android:layout_gravity="right|center_vertical"
+        android:background="#66000000"
+        android:contentDescription="@string/plv_streamer_mix_list_right_title"
+        android:gravity="center"
+        android:text="›"
+        android:textColor="#FFFFFFFF"
+        android:textSize="26sp"
+        android:visibility="gone" />
 </merge>

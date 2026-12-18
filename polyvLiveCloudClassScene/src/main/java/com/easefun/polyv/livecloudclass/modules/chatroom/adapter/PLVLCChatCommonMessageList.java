@@ -9,6 +9,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.ScrollView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.behavior.PLVChatBehaviorFooter;
+import com.easefun.polyv.livecommon.module.modules.chatroom.behavior.PLVChatBehaviorReminder;
 import com.easefun.polyv.livecloudclass.modules.chatroom.layout.PLVLCChatOverLengthMessageLayout;
 import com.easefun.polyv.livecommon.module.data.IPLVLiveRoomDataManager;
 import com.easefun.polyv.livecommon.module.modules.log.PLVTrackLogHelper;
@@ -34,6 +36,7 @@ public class PLVLCChatCommonMessageList {
     private int lastOffset = -1;//偏移量
     private PLVMessageRecyclerView chatMsgRv;//聊天信息recyclerView
     private PLVLCMessageAdapter messageAdapter;//信息adapter
+    private PLVChatBehaviorFooter behaviorFooter;
     private boolean isLandscapeLayout;//是否横屏布局
     private boolean isLandscapeLastScrollChanged;//最后一次滚动是否是在横屏布局触发
     private PLVChatImageViewerFragment chatImageViewerFragment;//聊天图片查看fragment
@@ -114,6 +117,14 @@ public class PLVLCChatCommonMessageList {
     // </editor-fold>
 
     // <editor-fold defaultstate="collapsed" desc="对外API - 初始化">
+
+    public void bindBehaviorReminder(PLVChatBehaviorReminder reminder,
+                                     IPLVLiveRoomDataManager room) {
+        if (behaviorFooter == null && room != null && room.getConfig().isLive()) {
+            behaviorFooter = new PLVChatBehaviorFooter(
+                    chatMsgRv, reminder, room, false, () -> isLandscapeLayout);
+        }
+    }
 
     public void init(IPLVLiveRoomDataManager liveRoomDataManager) {
         messageAdapter.setAllowReplyMessage(
@@ -248,7 +259,7 @@ public class PLVLCChatCommonMessageList {
         parent.addView(chatMsgRv, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         messageAdapter.setLandscapeLayout(isLandscapeLayout);
         if (chatMsgRv.getItemDecorationCount() > 0) {
-            for (int i = 0; i < chatMsgRv.getItemDecorationCount(); i++) {
+            for (int i = chatMsgRv.getItemDecorationCount() - 1; i >= 0; i--) {
                 chatMsgRv.removeItemDecorationAt(i);
             }
         }
@@ -266,6 +277,7 @@ public class PLVLCChatCommonMessageList {
             chatMsgRv.setFadingEdgeLength(ConvertUtils.dp2px(0));
             chatMsgRv.addItemDecoration(new PLVMessageRecyclerView.SpacesItemDecoration(ConvertUtils.dp2px(16), ConvertUtils.dp2px(16)));
         }
+        if (behaviorFooter != null) { behaviorFooter.ensureDecoration(); }
         chatMsgRv.setAdapter(messageAdapter);
         if (lastPosition != -1) {
             int position = lastPosition;

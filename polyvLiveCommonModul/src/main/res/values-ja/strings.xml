@@ -378,7 +378,7 @@
     <string name="plv_streamer_mix_single_description">第1画面を表示</string>
     <string name="plv_streamer_mix_speaker_title">ボトムサスペンション</string>
     <string name="plv_streamer_mix_speaker_description">下にタイルを重ねて表示</string>
-    <string name="plv_streamer_mix_list_right_title">右側のリスト</string>
+    <string name="plv_streamer_mix_list_right_title">右側レイアウト</string>
     <string name="plv_streamer_mix_list_right_description">右タイル表示</string>
     <string name="plv_streamer_mix_background_setting">背景設定</string>
     <string name="plv_streamer_mix_background_image_black">ブラック</string>
@@ -784,4 +784,11 @@
     <string name="plv_playback_seek_forward_seconds">%1$d秒進む</string>
     <string name="plv_playback_seek_play">再生</string>
     <string name="plv_playback_seek_pause">一時停止</string>
+    <string name="plv_chat_behavior_visit">入室しました</string>
+    <string name="plv_chat_behavior_like">いいねしました</string>
+    <string name="plv_chat_behavior_follow">配信者をフォローしました</string>
+    <string name="plv_chat_behavior_reconnect">チャットに再接続しました</string>
+    <string name="plv_product_hot_banner_tip">人気商品</string>
+    <string name="plv_product_hot_banner_unavailable">この商品は現在購入できません</string>
+    <string name="plv_product_hot_banner_inner">このアプリでは直接購入できません</string>
 </resources>

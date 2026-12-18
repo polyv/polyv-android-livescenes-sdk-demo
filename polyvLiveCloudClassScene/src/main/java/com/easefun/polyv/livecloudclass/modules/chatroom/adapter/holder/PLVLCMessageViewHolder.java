@@ -22,6 +22,7 @@ import android.widget.TextView;
 import com.easefun.polyv.livecloudclass.R;
 import com.easefun.polyv.livecloudclass.modules.chatroom.adapter.PLVLCMessageAdapter;
 import com.easefun.polyv.livecloudclass.modules.chatroom.layout.PLVLCChatOverLengthMessageLayout;
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.modules.chatroom.holder.PLVChatMessageBaseViewHolder;
 import com.easefun.polyv.livecommon.module.modules.chatroom.view.widget.PLVChatQuoteHintMyselfDrawableSpan;
 import com.easefun.polyv.livecommon.module.utils.PLVWebUtils;
@@ -398,32 +399,29 @@ public class PLVLCMessageViewHolder extends PLVChatMessageBaseViewHolder<PLVBase
             if (loginUserId != null && loginUserId.equals(userId)) {
                 showName = showName + PLVAppUtils.getString(R.string.plv_chat_me_2);
             }
-            if (actor != null) {
-                showName = actor + "-" + showName;
-            }
             if (nickTv != null) {
-                nickTv.setText(showName);
-                nickTv.setTextColor(Color.parseColor(actor != null ? "#78A7ED" : "#ADADC0"));
+                nickTv.setText(PLVUserBadgeRenderer.decorate(nickTv, showName, userType, displayActor, displayAuthorization, userLevels, true));
+                nickTv.setTextColor(Color.parseColor(isSpecialType ? "#78A7ED" : "#ADADC0"));
             }
             if (chatNickTv != null && chatImgUrl != null) {
                 chatNickTv.setVisibility(View.VISIBLE);
-                chatNickTv.setText(showName + ": ");
-                chatNickTv.setTextColor(Color.parseColor(actor != null ? "#FFD36D" : "#6DA7FF"));
+                chatNickTv.setText(PLVUserBadgeRenderer.decorate(chatNickTv, showName + ": ", userType, displayActor, displayAuthorization, userLevels, true));
+                chatNickTv.setTextColor(Color.parseColor(isSpecialType ? "#FFD36D" : "#6DA7FF"));
             }
         }
         //设置发言文本信息
         if (speakMsg != null) {
             if (textMessageTv != null) {
                 textMessageTv.setVisibility(View.VISIBLE);
-                textMessageTv.setTextColor(Color.parseColor(actor != null ? "#78A7ED" : "#ADADC0"));
+                textMessageTv.setTextColor(Color.parseColor(isSpecialType ? "#78A7ED" : "#ADADC0"));
                 textMessageTv.setTextInner(speakMsg, isSpecialType);
             }
             if (chatMsgTv != null) {
                 chatMsgTv.setVisibility(View.VISIBLE);
                 SpannableStringBuilder nickSpan = new SpannableStringBuilder(maskViewerName(nickName));
                 nickSpan.append(": ");
-                nickSpan.setSpan(new ForegroundColorSpan(Color.parseColor(actor != null ? "#FFD36D" : "#6DA7FF")), 0, nickSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                chatMsgTv.setTextInner(nickSpan.append(speakMsg), isSpecialType);
+                nickSpan.setSpan(new ForegroundColorSpan(Color.parseColor(isSpecialType ? "#FFD36D" : "#6DA7FF")), 0, nickSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                chatMsgTv.setTextInner(PLVUserBadgeRenderer.prefix(chatMsgTv, userType, displayActor, displayAuthorization, userLevels, true).append(nickSpan).append(speakMsg), isSpecialType);
             }
         }
         // ppt文件分享信息
@@ -437,8 +435,8 @@ public class PLVLCMessageViewHolder extends PLVChatMessageBaseViewHolder<PLVBase
                 chatMsgTv.setVisibility(View.VISIBLE);
                 SpannableStringBuilder nickSpan = new SpannableStringBuilder(maskViewerName(nickName));
                 nickSpan.append(": ");
-                nickSpan.setSpan(new ForegroundColorSpan(Color.parseColor(actor != null ? "#FFD36D" : "#6DA7FF")), 0, nickSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                chatMsgTv.setTextInner(nickSpan.append(speakFileData.getName()), false);
+                nickSpan.setSpan(new ForegroundColorSpan(Color.parseColor(isSpecialType ? "#FFD36D" : "#6DA7FF")), 0, nickSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                chatMsgTv.setTextInner(PLVUserBadgeRenderer.prefix(chatMsgTv, userType, displayActor, displayAuthorization, userLevels, true).append(nickSpan).append(speakFileData.getName()), false);
             }
             if (chatFileMessageHitArea != null) {
                 chatFileMessageHitArea.setVisibility(View.VISIBLE);
@@ -795,7 +793,9 @@ public class PLVLCMessageViewHolder extends PLVChatMessageBaseViewHolder<PLVBase
                 .setAvatar(avatar)
                 .setNick(nickName)
                 .setUserType(userType)
-                .setActor(actor)
+                .setActor(displayActor)
+                .setAuthorization(displayAuthorization)
+                .setUserLevels(userLevels)
                 .setMessage(speakMsg)
                 .setOverLength(!isFullMessage)
                 .setOnOverLengthFullMessage(fullMessageOnOverLength)

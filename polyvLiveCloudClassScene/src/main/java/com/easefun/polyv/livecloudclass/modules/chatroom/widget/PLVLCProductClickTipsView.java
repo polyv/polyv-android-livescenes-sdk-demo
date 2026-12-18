@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.easefun.polyv.livecloudclass.R;
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.PLVStringTruncator;
 import com.plv.foundationsdk.log.PLVCommonLog;
 import com.plv.livescenes.access.PLVChannelFeature;
@@ -18,16 +19,18 @@ import com.plv.livescenes.access.PLVChannelFeatureManager;
 import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.livescenes.model.PLVLiveClassDetailVO;
 import com.plv.socket.event.commodity.PLVProductClickEvent;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import com.plv.socket.user.PLVUserLevel;
 
 import io.reactivex.Observable;
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.functions.Consumer;
 import io.reactivex.schedulers.Schedulers;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class PLVLCProductClickTipsView extends FrameLayout {
     private static final String TAG = "PLVLCProductClickTipsView";
@@ -77,6 +80,7 @@ public class PLVLCProductClickTipsView extends FrameLayout {
         }
 
         SpannableStringBuilder span;
+        List<PLVUserLevel> levels = Collections.emptyList();
         if (eventList.size() >= 10) {
             StringBuilder stringBuilder = new StringBuilder();
             int lf = 0;
@@ -122,6 +126,7 @@ public class PLVLCProductClickTipsView extends FrameLayout {
             eventList.clear();
         } else {
             PLVProductClickEvent event = eventList.remove(0);
+            levels = event.getUserLevels();
             String viewerName = maskViewerName(event);
             viewerName = PLVStringTruncator.truncateToMax6ChineseWidth(viewerName);
             String buyType = event.isFinanceProduct() ? "正在选购" : event.isPositionProduct() ? "正在投递" : "正在购买";
@@ -135,7 +140,7 @@ public class PLVLCProductClickTipsView extends FrameLayout {
                     fullText = classDetailVO.getData().getClickOrdinaryProductEffectTip(viewerName, event.getPositionName());
                 }
             }
-            span = new SpannableStringBuilder(fullText);
+            span = PLVUserBadgeRenderer.levels(textTv, levels, true).append(fullText);
 
             /**
              * ///暂时保留该代码
@@ -143,6 +148,7 @@ public class PLVLCProductClickTipsView extends FrameLayout {
              */
          }
         final SpannableStringBuilder finalSpan = span;
+        final List<PLVUserLevel> finalLevels = levels;
 
         acceptDisposable = Observable.just(1)
                 .observeOn(AndroidSchedulers.mainThread())
@@ -150,6 +156,7 @@ public class PLVLCProductClickTipsView extends FrameLayout {
                     @Override
                     public void accept(Integer integer) throws Exception {
                         setVisibility(View.VISIBLE);
+                        PLVUserBadgeRenderer.applyEffectBackground(textTv, finalLevels);
                         textTv.setText(finalSpan);
                         TranslateAnimation animation = new TranslateAnimation(-getWidth(), 0f, 0f, 0f);
                         animation.setDuration(500);

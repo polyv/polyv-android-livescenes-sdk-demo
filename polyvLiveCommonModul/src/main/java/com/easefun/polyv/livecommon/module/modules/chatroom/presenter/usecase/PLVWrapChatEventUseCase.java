@@ -6,15 +6,14 @@ import androidx.annotation.Nullable;
 import com.easefun.polyv.livecommon.module.modules.chatroom.presenter.vo.PLVChatEventWrapVO;
 import com.easefun.polyv.livescenes.chatroom.PolyvLocalMessage;
 import com.easefun.polyv.livescenes.chatroom.send.img.PolyvSendLocalImgEvent;
+import com.plv.livescenes.chatroom.PLVChatUserUtils;
 import com.plv.livescenes.chatroom.PLVLocalMessage;
 import com.plv.livescenes.chatroom.send.img.PLVSendLocalImgEvent;
-import com.plv.livescenes.socket.PLVSocketWrapper;
 import com.plv.socket.event.PLVBaseEvent;
 import com.plv.socket.event.chat.PLVChatImgEvent;
 import com.plv.socket.event.chat.PLVSpeakEvent;
 import com.plv.socket.event.history.PLVChatImgHistoryEvent;
 import com.plv.socket.event.history.PLVSpeakHistoryEvent;
-import com.plv.socket.net.model.PLVSocketLoginVO;
 import com.plv.socket.user.PLVSocketUserBean;
 
 import java.util.HashMap;
@@ -58,19 +57,8 @@ public class PLVWrapChatEventUseCase {
             return null;
         }
 
-        private static PLVSocketUserBean createLocalUser() {
-            final PLVSocketLoginVO loginVO = PLVSocketWrapper.getInstance().getLoginVO();
-            final PLVSocketUserBean user = new PLVSocketUserBean();
-            if (loginVO == null) {
-                return user;
-            }
-            user.setUserType(loginVO.getUserType());
-            user.setNick(loginVO.getNickName());
-            user.setUserId(loginVO.getUserId());
-            user.setPic(loginVO.getAvatarUrl());
-            user.setActor(loginVO.getActor());
-            user.setAuthorization(loginVO.getAuthorization());
-            return user;
+        private static PLVSocketUserBean createLocalUser(PLVBaseEvent event) {
+            return PLVChatUserUtils.localDisplayUser(event);
         }
 
         @Nullable
@@ -115,7 +103,7 @@ public class PLVWrapChatEventUseCase {
                     .setId(localMessage.getId())
                     .setTime(localMessage.getTime())
                     .setLastEventTime(localMessage.getTime())
-                    .setUser(Wrapper.createLocalUser());
+                    .setUser(Wrapper.createLocalUser(event));
         }
 
     }
@@ -149,7 +137,7 @@ public class PLVWrapChatEventUseCase {
                     .setId(chatImgEvent.getId())
                     .setTime(chatImgEvent.getTime())
                     .setLastEventTime(chatImgEvent.getTime())
-                    .setUser(Wrapper.createLocalUser());
+                    .setUser(Wrapper.createLocalUser(event));
         }
     }
 

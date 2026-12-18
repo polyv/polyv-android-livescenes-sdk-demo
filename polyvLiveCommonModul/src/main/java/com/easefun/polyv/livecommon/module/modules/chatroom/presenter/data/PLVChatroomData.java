@@ -1,10 +1,12 @@
 package com.easefun.polyv.livecommon.module.modules.chatroom.presenter.data;
 
-import androidx.lifecycle.LiveData;
-import androidx.lifecycle.MutableLiveData;
+import com.easefun.polyv.livecommon.module.modules.chatroom.behavior.PLVChatBehaviorReminder;
+import android.arch.lifecycle.LiveData;
+import android.arch.lifecycle.MutableLiveData;
 import android.util.Pair;
 
 import com.easefun.polyv.livescenes.model.PolyvChatFunctionSwitchVO;
+import com.easefun.polyv.livecommon.module.modules.chatroom.atmosphere.PLVCommentAtmosphere;
 import com.easefun.polyv.livescenes.model.PLVEmotionImageVO;
 import com.easefun.polyv.livescenes.model.bulletin.PolyvBulletinVO;
 import com.plv.socket.event.chat.PLVRewardEvent;
@@ -16,6 +18,15 @@ import java.util.List;
  * 聊天室业务数据，主要用于提供给 非mvp的v 监听/获取聊天室的数据
  */
 public class PLVChatroomData {
+    private final PLVCommentAtmosphere commentAtmosphere =
+            new PLVCommentAtmosphere();
+
+    private final PLVChatBehaviorReminder behaviorReminder = new PLVChatBehaviorReminder();
+
+    public PLVCommentAtmosphere getCommentAtmosphere() {
+        return commentAtmosphere;
+    }
+
     //公告信息
     private MutableLiveData<PolyvBulletinVO> bulletinVO = new MutableLiveData<>();
     //聊天室功能开关
@@ -36,6 +47,10 @@ public class PLVChatroomData {
     private MutableLiveData<PLVRewardEvent> rewardEventData = new MutableLiveData<>();
 
     private MutableLiveData<List<PLVEmotionImageVO.EmotionImage>> emotionImagesData = new MutableLiveData<>();
+
+    public PLVChatBehaviorReminder getBehaviorReminder() {
+        return behaviorReminder;
+    }
 
     public LiveData<PolyvBulletinVO> getBulletinVO() {
         return bulletinVO;

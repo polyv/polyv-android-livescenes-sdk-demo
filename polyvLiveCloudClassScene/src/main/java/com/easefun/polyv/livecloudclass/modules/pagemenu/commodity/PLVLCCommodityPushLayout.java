@@ -103,6 +103,7 @@ public class PLVLCCommodityPushLayout extends FrameLayout implements View.OnClic
     private IPLVLiveRoomDataManager liveRoomDataManager;
     private PLVLiveClassDetailVO.DataBean.ProductHotEffectBean productHotEffectBean;
     boolean productHotEffectEnable = false;
+    private long productHotTimes;
 
     private ICommodityPushListener listener;
 
@@ -251,6 +252,7 @@ public class PLVLCCommodityPushLayout extends FrameLayout implements View.OnClic
     @MainThread
     private void updateProduct(PLVProductContentBean productContentBean) {
         this.productContentBean = productContentBean;
+        productHotTimes = 0;
 
         bindCover(productContentBean);
         bindProductName(productContentBean);
@@ -279,6 +281,9 @@ public class PLVLCCommodityPushLayout extends FrameLayout implements View.OnClic
         if (productContentBean != null) {
             long times = productClickTimesEvent.getTimes();
             if (productContentBean.getProductId() == productClickTimesEvent.getProductId()) {
+                productHotTimes = times;
+                bindProductEffect(productContentBean);
+                if (times <= 0 || !productHotEffectEnable) { return; }
                 times = Math.min(9999, times);
                 String timesStr = times >= 9999 ? "9999+" : times + "";
                 productEffectTitleNumTv.setVisibility(VISIBLE);
@@ -426,7 +431,9 @@ public class PLVLCCommodityPushLayout extends FrameLayout implements View.OnClic
     }
 
     private void bindProductEffect(PLVProductContentBean productContentBean) {
-        if (productHotEffectEnable && productHotEffectBean != null) {
+        productEffectImgRl.setVisibility(GONE);
+        productEffectTitleRl.setVisibility(GONE);
+        if (productHotEffectEnable && productHotEffectBean != null && productHotTimes > 0) {
             String productEffectTitle = "";
             productEffectImgNumTv.setVisibility(GONE);
             productEffectTitleNumTv.setVisibility(GONE);

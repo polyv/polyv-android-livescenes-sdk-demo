@@ -1,31 +1,24 @@
 package com.easefun.polyv.liveecommerce.modules.member.adapter;
 
-import static com.plv.foundationsdk.utils.PLVFormatUtils.parseColor;
-import static com.plv.foundationsdk.utils.PLVSugarUtil.mapOf;
-import static com.plv.foundationsdk.utils.PLVSugarUtil.pair;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.recyclerview.widget.RecyclerView;
-import android.text.TextUtils;
+import android.support.annotation.NonNull;
+import android.support.annotation.Nullable;
+import android.support.v7.widget.RecyclerView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.imageloader.PLVImageLoader;
-import com.easefun.polyv.livecommon.ui.widget.PLVRoundRectGradientTextView;
 import com.easefun.polyv.liveecommerce.R;
-import com.plv.foundationsdk.utils.PLVFormatUtils;
 import com.plv.livescenes.access.PLVChannelFeature;
 import com.plv.livescenes.access.PLVChannelFeatureManager;
 import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.livescenes.model.PLVLiveViewerListVO;
-import com.plv.socket.user.PLVSocketUserConstant;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import de.hdodenhof.circleimageview.CircleImageView;
 
@@ -90,7 +83,7 @@ public class PLVECMemberListAdapter extends RecyclerView.Adapter<PLVECMemberList
 
             private CircleImageView memberListAvatarIv;
             private TextView memberListNickTv;
-            private PLVRoundRectGradientTextView memberListActorTv;
+            private TextView memberListActorTv;
 
             public Content(ViewGroup parent) {
                 super(LayoutInflater.from(parent.getContext()).inflate(R.layout.plvec_member_list_content_item, parent, false));
@@ -99,12 +92,6 @@ public class PLVECMemberListAdapter extends RecyclerView.Adapter<PLVECMemberList
                 memberListActorTv = itemView.findViewById(R.id.plvec_member_list_actor_tv);
             }
 
-            private static final Map<String, Integer> ACTOR_COLOR_MAP = mapOf(
-                    pair(PLVSocketUserConstant.USERTYPE_TEACHER, PLVFormatUtils.parseColor("#F09343")),
-                    pair(PLVSocketUserConstant.USERTYPE_ASSISTANT, PLVFormatUtils.parseColor("#598FE5")),
-                    pair(PLVSocketUserConstant.USERTYPE_GUEST, PLVFormatUtils.parseColor("#EB6165")),
-                    pair(PLVSocketUserConstant.USERTYPE_MANAGER, PLVFormatUtils.parseColor("#33BBC5"))
-            );
 
             public void bind(@Nullable PLVLiveViewerListVO.Data.LiveViewer liveViewer) {
                 if (liveViewer == null) {
@@ -118,18 +105,9 @@ public class PLVECMemberListAdapter extends RecyclerView.Adapter<PLVECMemberList
                     memberListNickTv.setText(nick);
                 }
                 memberListNickTv.requestLayout();
-                if (!TextUtils.isEmpty(liveViewer.getActor())) {
-                    memberListActorTv.setVisibility(View.VISIBLE);
-                    memberListActorTv.setText(liveViewer.getActor());
-                    if (ACTOR_COLOR_MAP.containsKey(liveViewer.getUserType())) {
-                        int color = ACTOR_COLOR_MAP.get(liveViewer.getUserType());
-                        memberListActorTv.updateBackgroundColor(color);
-                    } else {
-                        memberListActorTv.updateBackgroundColor(parseColor("#F36E72"), parseColor("#F64F9F"));
-                    }
-                } else {
-                    memberListActorTv.setVisibility(View.GONE);
-                }
+                CharSequence tags = PLVUserBadgeRenderer.prefix(memberListActorTv, liveViewer.getUserType(), liveViewer.getDisplayActor(), liveViewer.getAuthorization(), liveViewer.getUserLevels(), true);
+                memberListActorTv.setText(tags);
+                memberListActorTv.setVisibility(tags.length() > 0 ? View.VISIBLE : View.GONE);
             }
 
             private String maskViewerName(PLVLiveViewerListVO.Data.LiveViewer liveViewer) {

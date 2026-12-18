@@ -1,8 +1,7 @@
 package com.easefun.polyv.liveecommerce.modules.chatroom;
 
 import android.graphics.Color;
-import androidx.annotation.Nullable;
-import android.text.Spannable;
+import android.support.annotation.Nullable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -10,8 +9,8 @@ import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.widget.PopupWindow;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.modules.chatroom.holder.PLVChatMessageBaseViewHolder;
-import com.easefun.polyv.livecommon.module.utils.span.PLVRadiusBackgroundSpan;
 import com.easefun.polyv.livecommon.ui.widget.itemview.PLVBaseViewData;
 import com.easefun.polyv.livecommon.ui.widget.itemview.adapter.PLVBaseAdapter;
 import com.easefun.polyv.liveecommerce.R;
@@ -21,7 +20,6 @@ import com.plv.livescenes.access.PLVChannelFeature;
 import com.plv.livescenes.access.PLVChannelFeatureManager;
 import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.socket.impl.PLVSocketManager;
-import com.plv.socket.user.PLVSocketUserConstant;
 
 import java.lang.ref.WeakReference;
 
@@ -74,25 +72,7 @@ public class PLVECChatMessageCommonViewHolder<Data extends PLVBaseViewData, Adap
         }
         nickSpan.append(": ");
         nickSpan.setSpan(new ForegroundColorSpan(Color.parseColor("#FFD16B")), 0, nickSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (PLVSocketUserConstant.USERTYPE_TEACHER.equals(userType)) {
-            insertActorToNickSpan(Color.parseColor("#F09343"));
-        } else if (PLVSocketUserConstant.USERTYPE_ASSISTANT.equals(userType)) {
-            insertActorToNickSpan(Color.parseColor("#598FE5"));
-        } else if (PLVSocketUserConstant.USERTYPE_GUEST.equals(userType)) {
-            insertActorToNickSpan(Color.parseColor("#EB6165"));
-        } else if (PLVSocketUserConstant.USERTYPE_MANAGER.equals(userType)) {
-            insertActorToNickSpan(Color.parseColor("#33BBC5"));
-        }
-    }
-
-    private void insertActorToNickSpan(int bgColor) {
-        if (TextUtils.isEmpty(userType) || TextUtils.isEmpty(actor)) {
-            return;
-        }
-        nickSpan.insert(0, userType);
-        PLVRadiusBackgroundSpan radiusBackgroundSpan = new PLVRadiusBackgroundSpan(
-                itemView.getContext(), bgColor, Color.parseColor("#ffffff"), actor);
-        nickSpan.setSpan(radiusBackgroundSpan, 0, userType.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        nickSpan = PLVUserBadgeRenderer.prefix(itemView, userType, displayActor, displayAuthorization, userLevels, true).append(nickSpan);
     }
 
     private String maskViewerName(String nickName) {

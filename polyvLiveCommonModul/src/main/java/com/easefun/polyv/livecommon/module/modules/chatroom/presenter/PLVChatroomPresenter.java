@@ -10,8 +10,11 @@ import static com.plv.foundationsdk.utils.PLVSugarUtil.transformList;
 
 import androidx.lifecycle.Observer;
 import android.graphics.drawable.Drawable;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.support.annotation.NonNull;
+import android.support.annotation.Nullable;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -70,12 +73,16 @@ import com.plv.foundationsdk.utils.PLVGsonUtil;
 import com.plv.foundationsdk.utils.PLVSugarUtil;
 import com.plv.livescenes.access.PLVChannelFeature;
 import com.plv.livescenes.access.PLVChannelFeatureManager;
+import com.plv.livescenes.chatroom.PLVChatUserUtils;
 import com.plv.livescenes.chatroom.PLVChatApiRequestHelper;
 import com.plv.livescenes.chatroom.PLVChatroomManager;
 import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.livescenes.chatroom.send.custom.PLVCustomEvent;
+import com.plv.livescenes.chatroom.send.img.PLVSendChatImageListener;
+import com.plv.livescenes.chatroom.send.img.PLVSendLocalImgEvent;
 import com.plv.livescenes.model.PLVBannedUsersVO;
 import com.plv.livescenes.model.PLVKickUsersVO;
+import com.plv.livescenes.model.PLVLiveClassDetailVO;
 import com.plv.livescenes.model.PLVLiveViewerListVO;
 import com.plv.livescenes.model.interact.PLVCardPushVO;
 import com.plv.livescenes.socket.PLVSocketWrapper;
@@ -125,20 +132,9 @@ import com.plv.socket.socketio.PLVSocketIOObservable;
 import com.plv.socket.status.PLVSocketStatus;
 import com.plv.socket.user.PLVSocketUserBean;
 import com.plv.socket.user.PLVSocketUserConstant;
+import com.plv.socket.user.PLVUserLevel;
 import com.plv.thirdpart.blankj.utilcode.util.ConvertUtils;
 import com.plv.thirdpart.blankj.utilcode.util.Utils;
-
-import org.jetbrains.annotations.NotNull;
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import io.reactivex.Observable;
 import io.reactivex.ObservableSource;
@@ -149,12 +145,68 @@ import io.reactivex.functions.Consumer;
 import io.reactivex.functions.Function;
 import io.reactivex.schedulers.Schedulers;
 import io.socket.client.Ack;
+import io.socket.client.Socket;
+
+import org.jetbrains.annotations.NotNull;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
 import kotlin.jvm.functions.Function1;
 
 /**
  * mvp-聊天室presenter层实现，实现 IPLVChatroomContract.IChatroomPresenter 接口
  */
 public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPresenter {
+    private final Handler atmosphereHandler = new Handler(Looper.getMainLooper());
+    private long lastAtmosphereSendAt = -1000;
+    private volatile boolean atmosphereDestroyed;
+    // 聚合计时属于聊天业务，不依赖 Activity、页面可见性或氛围控件是否挂载。
+    private final Runnable atmosphereTicker = new Runnable() {
+        @Override public void run() {
+            if (atmosphereDestroyed) { return; }
+            chatroomData.getCommentAtmosphere().tick();
+            chatroomData.getBehaviorReminder().tick();
+            atmosphereHandler.postDelayed(this, 100);
+        }
+    };
+
+
+    @Override
+    public Pair<Boolean, Integer> sendCommentAtmosphere(String text) {
+        if (!liveRoomDataManager.getConfig().isLive() || isFocusMode
+                || PLVChatroomManager.getInstance().isCloseRoom()) {
+            return new Pair<>(false, PolyvLocalMessage.SENDVALUE_CLOSEROOM);
+        }
+        if (PLVChatroomManager.getInstance().isBanned()) {
+            return new Pair<>(false, PolyvLocalMessage.SENDVALUE_BANIP);
+        }
+        if (!chatroomData.getCommentAtmosphere().canSend()) {
+            return new Pair<>(false, SENDVALUE_TOO_FREQUENT);
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastAtmosphereSendAt < 1000) {
+            return new Pair<>(false, SENDVALUE_TOO_FREQUENT);
+        }
+        lastAtmosphereSendAt = now;
+        return sendChatMessage(new PolyvLocalMessage(text));
+    }
+
+    private void collectCommentAtmosphere(final String text, final String id, final String role, final String actor) {
+        atmosphereHandler.post(() -> {
+            if (atmosphereDestroyed) { return; }
+            chatroomData.getCommentAtmosphere().receive(text, id, role, actor);
+        });
+    }
+
     // <editor-fold defaultstate="collapsed" desc="变量">
     private static final String TAG = "PLVChatroomPresenter";
     //聊天消息最大数量
@@ -301,6 +353,15 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
     public void init() {
         //初始化聊天室
         PolyvChatroomManager.getInstance().init();
+        PLVChatroomManager.getInstance().addSendChatImageListener(new PLVSendChatImageListener() {
+            @Override public void onSuccess(PLVSendLocalImgEvent event, String url, String id) {
+                onBehaviorSelfMessageSuccess();
+            }
+            @Override public void onUploadFail(PLVSendLocalImgEvent event, Throwable error) { }
+            @Override public void onSendFail(PLVSendLocalImgEvent event, int value) { }
+            @Override public void onProgress(PLVSendLocalImgEvent event, float progress) { }
+            @Override public void onCheckFail(PLVSendLocalImgEvent event, Throwable error) { }
+        });
         //添加严禁词监听器
         PolyvChatroomManager.getInstance().setProhibitedWordListener(new IPolyvProhibitedWordListener() {
             @Override
@@ -320,6 +381,7 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
         PolyvChatroomManager.getInstance().addOnRoomStatusListener(new IPolyvChatroomManager.RoomStatusListener() {
             @Override
             public void onStatus(final boolean isClose) {
+                atmosphereHandler.post(() -> chatroomData.getBehaviorReminder().setClosed(isClose));
                 PLVCommonLog.d(TAG, "chatroom onRoomStatus: " + isClose);
                 if (getConfig().getChannelId().equals(PolyvSocketWrapper.getInstance().getLoginVO().getChannelId())) {
                     callbackToView(new ViewRunnable() {
@@ -344,7 +406,16 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
             @Override
             public void onMessage(String listenEvent, String event, String message) {
                 if (getConfig().getChannelId().equals(PolyvSocketWrapper.getInstance().getLoginVO().getChannelId())) {
+                    receiveBehaviorMessage(listenEvent, event, message);
                     PLVRxBus.get().post(new PLVSocketMessage(listenEvent, message, event));
+                }
+            }
+        });
+        // 原始断线事件早于自动重连状态，用它立即清理旧提醒；登录成功后才提示恢复。
+        PolyvSocketWrapper.getInstance().getSocketObserver().addOnSocketEventListener(new PLVSocketIOObservable.OnSocketEventListener() {
+            @Override public void onMessage(String event, Object... args) {
+                if (Socket.EVENT_DISCONNECT.equals(event) && !atmosphereDestroyed) {
+                    chatroomData.getBehaviorReminder().socketDidDisconnect();
                 }
             }
         });
@@ -352,6 +423,17 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
         PolyvSocketWrapper.getInstance().getSocketObserver().addOnConnectStatusListener(new PLVSocketIOObservable.OnConnectStatusListener() {
             @Override
             public void onStatus(PLVSocketStatus status) {
+                atmosphereHandler.post(() -> {
+                    if (atmosphereDestroyed) { return; }
+                    int value = status.getStatus();
+                    if (value == PLVSocketStatus.STATUS_LOGINSUCCESS || value == PLVSocketStatus.STATUS_RECONNECTSUCCESS) {
+                        chatroomData.getBehaviorReminder().socketDidLogin();
+                    } else if (value == PLVSocketStatus.STATUS_RECONNECTING || value == PLVSocketStatus.STATUS_IDLE) {
+                        chatroomData.getBehaviorReminder().socketDidDisconnect();
+                    } else if (value == PLVSocketStatus.STATUS_LOGINFAIL) {
+                        chatroomData.getBehaviorReminder().socketDidFail();
+                    }
+                });
                 if (status.getStatus() == PLVSocketStatus.STATUS_LOGINSUCCESS
                     || status.getStatus() == PLVSocketStatus.STATUS_RECONNECTSUCCESS) {
                     if (hasRequestHistoryEvent) {//登录成功后可以获取到分房间id，如果之前存在请求历史的事件，则请求历史记录
@@ -570,7 +652,7 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
     @Override
     public <DataBean> void sendCustomMsg(PolyvBaseCustomEvent<DataBean> baseCustomEvent) {
         PLVCommonLog.d(TAG, "chatroom sendCustomMsg: " + baseCustomEvent);
-        PolyvChatroomManager.getInstance().sendCustomMsg(baseCustomEvent);
+        PolyvChatroomManager.getInstance().sendCustomMsg(baseCustomEvent, this::onBehaviorSelfMessageSuccess);
     }
 
     @Override
@@ -587,7 +669,7 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
         customEvent.setJoinHistory(PLVCustomEvent.JOIN_HISTORY_TRUE);
         customEvent.setTime(System.currentTimeMillis());
         PLVCommonLog.d(TAG, "chatroom sendCustomGiftMessage: " + customEvent);
-        PolyvChatroomManager.getInstance().sendCustomMsg(customEvent);
+        PolyvChatroomManager.getInstance().sendCustomMsg(customEvent, this::onBehaviorSelfMessageSuccess);
         return customEvent;
     }
 
@@ -642,6 +724,7 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
                 .subscribe(new Consumer<List<PLVBaseViewData<PLVBaseEvent>>>() {
                     @Override
                     public void accept(final List<PLVBaseViewData<PLVBaseEvent>> dataList) throws Exception {
+                        chatroomData.getBehaviorReminder().setHistoryReady();
                         getChatHistoryTime++;
                         callbackToView(new ViewRunnable() {
                             @Override
@@ -888,9 +971,9 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
         chatEmotionImagesDisposable = PLVChatApiRequestHelper.getInstance().getEmotionImages(channel, accountId, page, size)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(new Consumer<PLVResponseApiBean2<com.easefun.polyv.livescenes.model.PLVEmotionImageVO>>() {
+                .subscribe(new Consumer<PLVResponseApiBean2<PLVEmotionImageVO>>() {
                     @Override
-                    public void accept(PLVResponseApiBean2<com.easefun.polyv.livescenes.model.PLVEmotionImageVO> polyvEmotionImageVO) throws Exception {
+                    public void accept(PLVResponseApiBean2<PLVEmotionImageVO> polyvEmotionImageVO) throws Exception {
                         if (polyvEmotionImageVO != null && polyvEmotionImageVO.getData() != null && polyvEmotionImageVO.getData().getList() != null) {
                             List<PLVEmotionImageVO.EmotionImage> emotionImages = polyvEmotionImageVO.getData().getList();
                             chatroomData.postEmotionImages(emotionImages);
@@ -1008,9 +1091,10 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
                             return liveViewers;
                         }
 
+                        final PLVSocketUserBean displayUser = PLVChatUserUtils.currentDisplayUser();
                         final PLVLiveViewerListVO.Data.LiveViewer liveViewerMe = new PLVLiveViewerListVO.Data.LiveViewer(
                                 true,
-                                PLVSocketWrapper.getInstance().getLoginVO().getActor(),
+                                displayUser.getDisplayActor(),
                                 false,
                                 PLVSocketWrapper.getInstance().getLoginVO().getChannelId(),
                                 null,
@@ -1025,7 +1109,9 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
                                 null,
                                 null,
                                 PLVSocketWrapper.getInstance().getLoginVO().getUserId(),
-                                PLVSocketWrapper.getInstance().getLoginVO().getUserType()
+                                PLVSocketWrapper.getInstance().getLoginVO().getUserType(),
+                                displayUser.getUserLevels(),
+                                displayUser.getAuthorization()
                         );
                         final List<PLVLiveViewerListVO.Data.LiveViewer> result = new ArrayList<>();
                         result.add(liveViewerMe);
@@ -1059,6 +1145,10 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
 
     @Override
     public void destroy() {
+        atmosphereDestroyed = true;
+        atmosphereHandler.removeCallbacksAndMessages(null);
+        chatroomData.getCommentAtmosphere().destroy();
+        chatroomData.getBehaviorReminder().destroy();
         clearHistoryInfo();
         compositeDisposable.dispose();
         if (iChatroomViews != null) {
@@ -1251,6 +1341,41 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
     // </editor-fold>
 
     // <editor-fold defaultstate="collapsed" desc="聊天室 - 事件订阅及处理">
+    private void onBehaviorSelfMessageSuccess() {
+        atmosphereHandler.post(() -> {
+            if (!atmosphereDestroyed) { chatroomData.getBehaviorReminder().selfDidSendMessage(); }
+        });
+    }
+
+    private void receiveBehaviorMessage(String listenEvent, String event, String message) {
+        if (!liveRoomDataManager.getConfig().isLive() || atmosphereDestroyed) { return; }
+        try {
+            if ("behavior".equals(listenEvent)) {
+                JSONArray entries = new JSONArray(message);
+                for (int i = 0; i < entries.length(); i++) {
+                    JSONObject entry = entries.optJSONObject(i);
+                    if (entry == null || !"follow".equals(entry.opt("type"))
+                            || !(entry.opt("nick") instanceof String) || !(entry.opt("time") instanceof Number)) { continue; }
+                    chatroomData.getBehaviorReminder().receiveFollow(entry.getString("nick"), ((Number) entry.get("time")).doubleValue(), PLVUserLevel.fromJson(entry.optString("userLevels")));
+                }
+            } else if (PLVEventConstant.MESSAGE_EVENT.equals(listenEvent)
+                    && (PLVEventConstant.MESSAGE_EVENT_LOGIN.equals(event) || PLVEventConstant.Chatroom.MESSAGE_EVENT_LIKES.equals(event))) {
+                JSONObject entry = new JSONObject(message);
+                JSONObject user = entry.optJSONObject("user");
+                if (user == null || !(user.opt("userId") instanceof String) || !(user.opt("nick") instanceof String)
+                        || !(user.opt("userType") instanceof String)) { return; }
+                String id = user.getString("userId"), nick = user.getString("nick"), role = user.getString("userType");
+                if (PLVEventConstant.MESSAGE_EVENT_LOGIN.equals(event)) {
+                    chatroomData.getBehaviorReminder().receiveVisit(id, nick, role, PLVUserLevel.fromJson(user.optString("userLevels")));
+                } else if (entry.opt("count") instanceof Number) {
+                    chatroomData.getBehaviorReminder().receiveLike(id, nick, role, ((Number) entry.get("count")).doubleValue(), PLVUserLevel.fromJson(user.optString("userLevels")));
+                }
+            }
+        } catch (JSONException ignored) {
+            // 无效行为消息不影响原有聊天消息处理。
+        }
+    }
+
     private void subscribeChatroomMessage() {
         messageDisposable = PLVRxBus.get().toObservable(PLVSocketMessage.class)
                 .buffer(CHAT_MESSAGE_TIMESPAN, TimeUnit.MILLISECONDS)//500ms更新一次数据，避免聊天信息刷得太频繁
@@ -1332,6 +1457,10 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
                         parseSpeakEventOverLength(speakEvent);
                         if (!PLVChatroomManager.getInstance().sendReliableMessageCallback(speakEvent)) {
                             break;
+                        }
+                        if (!speakEvent.isFileShareEvent() && speakEvent.getValues() != null && !speakEvent.getValues().isEmpty()) {
+                            collectCommentAtmosphere(speakEvent.getValues().get(0), speakEvent.getId(),
+                                    speakEvent.getUser().getUserType(), speakEvent.getUser().getActor());
                         }
                         if (PLVSocketWrapper.getInstance().getLoginVO().getUserId().equals(speakEvent.getUser().getUserId())) {
                             break;
@@ -1875,6 +2004,12 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
     private void acceptLocalChatMessage(final PolyvLocalMessage textMessage, String messageId) {
         //信息发送成功后，保存信息id
         textMessage.setId(messageId);
+        if (!TextUtils.isEmpty(messageId)) {
+            onBehaviorSelfMessageSuccess();
+            collectCommentAtmosphere(textMessage.getSpeakMessage(), messageId,
+                    PLVSocketWrapper.getInstance().getLoginVO().getUserType(),
+                    PLVSocketWrapper.getInstance().getLoginVO().getActor());
+        }
         //把带表情的信息解析保存下来
         textMessage.setObjects((Object[]) PLVTextFaceLoader.messageToSpan(textMessage.getSpeakMessage(), getSpeakEmojiSizes(), Utils.getApp()));
         //生成当前消息的时间
@@ -1912,6 +2047,7 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
     }
 
     private void acceptEmotionMessage(final PLVChatEmotionEvent emotionEvent, String messageId) {
+        if (!TextUtils.isEmpty(messageId)) { onBehaviorSelfMessageSuccess(); }
         emotionEvent.setMessageId(messageId);
         emotionEvent.setTime(System.currentTimeMillis());
         callbackToView(new ViewRunnable() {
@@ -2068,6 +2204,18 @@ public class PLVChatroomPresenter implements IPLVChatroomContract.IChatroomPrese
                 chatroomData.postViewerCountData(viewerCount);
                 multiRoomTransmitRepo.updateChannelDetail(classDetailVO);
                 isEnableProductEffect = classDetailVO.getData().productEffectEnabled();
+                final PLVLiveClassDetailVO.DataBean.TemplateEffectBO effect = classDetailVO.getData().getEffect();
+                chatroomData.getBehaviorReminder().configure(liveRoomDataManager.getConfig().isLive()
+                                && effect != null && effect.isChatBehaviorMessageEnabled(), getConfig().getUser().getViewerId());
+                chatroomData.getBehaviorReminder().setClosed(PLVChatroomManager.getInstance().isCloseRoom());
+                if (PLVSocketWrapper.getInstance().isOnlineStatus()) { chatroomData.getBehaviorReminder().socketDidLogin(); }
+                chatroomData.getCommentAtmosphere().configure(liveRoomDataManager.getConfig().isLive()
+                                && effect != null && effect.isCommentAtmosphereEnabled(),
+                        effect == null ? 10 : effect.getCommentAtmosphereThreshold());
+                atmosphereHandler.removeCallbacks(atmosphereTicker);
+                if (liveRoomDataManager.getConfig().isLive()) {
+                    atmosphereHandler.post(atmosphereTicker);
+                }
             }
         };
         liveRoomDataManager.getClassDetailVO().observeForever(classDetailVOObserver);

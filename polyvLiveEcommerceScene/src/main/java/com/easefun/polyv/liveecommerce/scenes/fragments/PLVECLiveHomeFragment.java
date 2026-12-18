@@ -50,6 +50,7 @@ import com.easefun.polyv.liveecommerce.modules.chatroom.PLVECChatMessageAdapter;
 import com.easefun.polyv.liveecommerce.modules.chatroom.layout.PLVECChatOverLengthMessageLayout;
 import com.easefun.polyv.liveecommerce.modules.chatroom.widget.PLVECBulletinView;
 import com.easefun.polyv.liveecommerce.modules.chatroom.widget.PLVECChatImgScanPopupView;
+import com.easefun.polyv.livecommon.module.modules.chatroom.atmosphere.PLVCommentAtmosphereView;
 import com.easefun.polyv.liveecommerce.modules.chatroom.widget.PLVECChatInputWindow;
 import com.easefun.polyv.liveecommerce.modules.chatroom.widget.PLVECGreetingView;
 import com.easefun.polyv.liveecommerce.modules.chatroom.widget.PLVECLikeIconView;
@@ -69,6 +70,8 @@ import com.easefun.polyv.livecommon.module.modules.player.live.enums.PLVLiveStat
 import com.easefun.polyv.livescenes.chatroom.PolyvLocalMessage;
 import com.easefun.polyv.livescenes.chatroom.PolyvQuestionMessage;
 import com.easefun.polyv.livescenes.model.bulletin.PolyvBulletinVO;
+import com.easefun.polyv.livecommon.module.modules.commodity.hotbanner.PLVProductHotBannerView;
+import com.easefun.polyv.liveecommerce.modules.commodity.PLVECCommodityDetailActivity;
 import com.opensource.svgaplayer.SVGAImageView;
 import com.opensource.svgaplayer.SVGAParser;
 import com.plv.foundationsdk.component.exts.Lazy;
@@ -98,6 +101,7 @@ import com.plv.socket.event.interact.PLVSignInTimesEvent;
 import com.plv.socket.event.login.PLVLoginEvent;
 import com.plv.socket.event.login.PLVLogoutEvent;
 import com.plv.socket.event.redpack.PLVRedPaperEvent;
+import com.plv.socket.event.commodity.PLVProductContentBean;
 import com.plv.thirdpart.blankj.utilcode.util.ActivityUtils;
 import com.plv.thirdpart.blankj.utilcode.util.ConvertUtils;
 import com.plv.thirdpart.blankj.utilcode.util.ScreenUtils;
@@ -235,6 +239,8 @@ public class PLVECLiveHomeFragment extends PLVECCommonHomeFragment implements Vi
 
     @Override
     public void onDestroyView() {
+        PLVProductHotBannerView banner = findViewById(R.id.plv_product_hot_banner);
+        if (banner != null) { banner.destroy(); }
         isLikesEnabled = false;
         chatPagesInitialized = false;
         handler.removeCallbacks(likeAnimationTask);
@@ -528,6 +534,49 @@ public class PLVECLiveHomeFragment extends PLVECCommonHomeFragment implements Vi
     @Override
     protected void registerChatroomView() {
         chatroomPresenter.registerView(chatroomView);
+        runAfterOnActivityCreated(() -> {
+            PLVCommentAtmosphereView atmosphereView = findViewById(R.id.plv_comment_atmosphere);
+            PLVProductHotBannerView banner = findViewById(R.id.plv_product_hot_banner);
+            banner.bind(liveRoomDataManager, new PLVProductHotBannerView.Actions() {
+                @Override public boolean isChatVisible() {
+                    return isChatEnabled && !isSelectedQuizStatus && getUserVisibleHint() && !isHidden() && !isCloseRoomStatus;
+                }
+                @Override public void openProduct(PLVProductContentBean product) {
+                    if (product.isPositionProduct()) {
+                        PLVShowJobDetailEvent event = new PLVShowJobDetailEvent(); event.setData(product);
+                        if (onViewActionListener != null) { onViewActionListener.onShowJobDetail(event); }
+                        return;
+                    }
+                    PLVECCommodityDetailActivity.start(getContext(), product.getLinkByType(), liveRoomDataManager);
+                }
+                @Override public void onVisibilityChanged(boolean showing) {
+                    View tips = findViewById(R.id.sign_in_tips_ly);
+                    RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tips.getLayoutParams();
+                    params.addRule(RelativeLayout.ABOVE, showing ? R.id.plv_product_hot_banner : atmosphereView.isCardShowing() ? R.id.plv_comment_atmosphere : R.id.chat_msg_vp);
+                    tips.setLayoutParams(params);
+                }
+            });
+            atmosphereView.setMaxCardWidth(280);
+            atmosphereView.bind(chatroomPresenter.getData().getCommentAtmosphere(), new PLVCommentAtmosphereView.Actions() {
+                @Override public boolean isChatVisible() {
+                    return isChatEnabled && !isSelectedQuizStatus && getUserVisibleHint() && !isHidden();
+                }
+                @Override public boolean canSend() { return enabledToSendMsg() && !isSelectedQuizStatus; }
+                @Override public void onCardVisibilityChanged(boolean showing) {
+                    // 氛围条紧邻聊天区；其他提示沿原有布局链排列在它上方，隐藏后恢复原位。
+                    View tips = findViewById(R.id.sign_in_tips_ly);
+                    RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tips.getLayoutParams();
+                    params.addRule(RelativeLayout.ABOVE, banner.isShowingBanner() ? R.id.plv_product_hot_banner : showing ? R.id.plv_comment_atmosphere : R.id.chat_msg_vp);
+                    tips.setLayoutParams(params);
+                }
+                @Override public void send(String text) {
+                    Pair<Boolean, Integer> result = chatroomPresenter.sendCommentAtmosphere(text);
+                    if (!result.first && result.second != IPLVChatroomContract.IChatroomPresenter.SENDVALUE_TOO_FREQUENT) {
+                        ToastUtils.showShort(getString(R.string.plv_chat_toast_send_msg_failed) + ": " + result.second);
+                    }
+                }
+            });
+        });
         chatroomPresenter.registerView(chatFragment.getChatroomView());
         chatroomPresenter.registerView(quizFragment.getChatroomView());
         chatroomPresenter.registerView(toTopView.getChatroomView());

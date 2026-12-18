@@ -24,6 +24,8 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.easefun.polyv.livecommon.module.data.IPLVLiveRoomDataManager;
+import com.easefun.polyv.livecommon.module.modules.commodity.hotbanner.PLVProductHotBannerView;
+import com.easefun.polyv.liveecommerce.modules.commodity.PLVECCommodityDetailActivity;
 import com.easefun.polyv.livecommon.module.modules.chatroom.PLVSpecialTypeTag;
 import com.easefun.polyv.livecommon.module.modules.chatroom.contract.IPLVChatroomContract;
 import com.easefun.polyv.livecommon.module.modules.chatroom.holder.PLVChatMessageItemType;
@@ -81,6 +83,7 @@ import com.plv.socket.event.chat.PLVChatQuoteVO;
 import com.plv.socket.event.commodity.PLVProductClickEvent;
 import com.plv.socket.event.interact.PLVNewsPushStartEvent;
 import com.plv.socket.event.interact.PLVShowJobDetailEvent;
+import com.plv.socket.event.commodity.PLVProductContentBean;
 import com.plv.socket.event.interact.PLVShowProductDetailEvent;
 import com.plv.socket.event.interact.PLVSignInTimesEvent;
 import com.plv.socket.event.login.PLVLoginEvent;
@@ -266,9 +269,17 @@ public class PLVECPalybackHomeFragment extends PLVECCommonHomeFragment implement
     @Override
     public void onActivityCreated(@Nullable Bundle savedInstanceState) {
         super.onActivityCreated(savedInstanceState);
+        bindProductHotBanner();
         if (onViewActionListener != null) {
             onViewActionListener.onViewCreated();
         }
+    }
+
+    @Override
+    public void onDestroyView() {
+        PLVProductHotBannerView banner = findViewById(R.id.plv_product_hot_banner);
+        if (banner != null) { banner.destroy(); }
+        super.onDestroyView();
     }
 
     @Override
@@ -491,6 +502,33 @@ public class PLVECPalybackHomeFragment extends PLVECCommonHomeFragment implement
     // </editor-fold>
 
     // <editor-fold defaultstate="collapsed" desc="内部API">
+    private void bindProductHotBanner() {
+        PLVProductHotBannerView banner = findViewById(R.id.plv_product_hot_banner);
+        banner.bind(liveRoomDataManager, new PLVProductHotBannerView.Actions() {
+            @Override public boolean isChatVisible() {
+                return getUserVisibleHint() && !isHidden() && swipeLoadView != null && swipeLoadView.isShown();
+            }
+            @Override public void openProduct(PLVProductContentBean product) {
+                if (product.isPositionProduct()) {
+                    PLVShowJobDetailEvent event = new PLVShowJobDetailEvent();
+                    event.setData(product);
+                    if (onViewActionListener != null) { onViewActionListener.onShowJobDetail(event); }
+                } else {
+                    PLVECCommodityDetailActivity.start(getContext(), product.getLinkByType(), liveRoomDataManager);
+                }
+            }
+            @Override public void onVisibilityChanged(boolean showing) {
+                int[] tipsIds = {R.id.greet_ly, R.id.sign_in_tips_ly, R.id.product_click_tips_ly, R.id.plvlc_chat_playback_tips_tv};
+                for (int id : tipsIds) {
+                    View tips = findViewById(id);
+                    RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tips.getLayoutParams();
+                    params.addRule(RelativeLayout.ABOVE, showing ? R.id.plv_product_hot_banner : R.id.swipe_load_view);
+                    tips.setLayoutParams(params);
+                }
+            }
+        });
+    }
+
     @Override
     protected boolean isPlaybackFragment() {
         return true;

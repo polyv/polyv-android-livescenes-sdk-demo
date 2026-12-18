@@ -1,5 +1,6 @@
 package com.easefun.polyv.livecloudclass.modules.chatroom.layout;
 
+
 import static com.plv.foundationsdk.rx.PLVRxAutoDispose.AutoDisposeKey.autoDisposeKey;
 import static com.plv.foundationsdk.rx.PLVRxAutoDispose.autoDispose;
 import static com.plv.foundationsdk.utils.PLVSugarUtil.getOrDefault;
@@ -10,10 +11,8 @@ import android.app.Activity;
 import androidx.lifecycle.LifecycleOwner;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Color;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import android.text.TextUtils;
+import android.support.annotation.NonNull;
+import android.support.annotation.Nullable;
 import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
@@ -25,6 +24,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.easefun.polyv.livecloudclass.R;
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.modules.chatroom.presenter.PLVChatroomPresenter;
 import com.easefun.polyv.livecommon.module.utils.imageloader.PLVImageLoader;
 import com.easefun.polyv.livecommon.module.utils.span.PLVSpannableStringBuilder;
@@ -32,18 +32,18 @@ import com.easefun.polyv.livecommon.module.utils.span.PLVTextFaceLoader;
 import com.easefun.polyv.livecommon.ui.widget.PLVCopyBoardPopupWindow;
 import com.easefun.polyv.livecommon.ui.widget.menudrawer.PLVMenuDrawer;
 import com.easefun.polyv.livecommon.ui.widget.menudrawer.Position;
-import com.easefun.polyv.livecommon.ui.widget.roundview.PLVRoundRectSpan;
 import com.plv.foundationsdk.component.exts.AsyncLazy;
 import com.plv.foundationsdk.component.exts.Lazy;
 import com.plv.foundationsdk.log.PLVCommonLog;
 import com.plv.foundationsdk.utils.PLVFormatUtils;
 import com.plv.foundationsdk.utils.PLVSugarUtil;
+import com.plv.socket.user.PLVAuthorizationBean;
 import com.plv.socket.user.PLVSocketUserConstant;
+import com.plv.socket.user.PLVUserLevel;
 import com.plv.thirdpart.blankj.utilcode.util.ConvertUtils;
 import com.plv.thirdpart.blankj.utilcode.util.ScreenUtils;
 import com.plv.thirdpart.blankj.utilcode.util.Utils;
 
-import java.util.Map;
 
 import io.reactivex.Observable;
 import io.reactivex.ObservableEmitter;
@@ -53,6 +53,9 @@ import io.reactivex.disposables.Disposable;
 import io.reactivex.functions.Consumer;
 import io.reactivex.functions.Function;
 import io.reactivex.schedulers.Schedulers;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * @author Hoshiiro
@@ -268,19 +271,7 @@ public class PLVLCChatOverLengthMessageLayout extends FrameLayout {
 
         private void setNickWithActor(BaseChatMessageDataBean chatMessageDataBean) {
             final PLVSpannableStringBuilder spannableStringBuilder = new PLVSpannableStringBuilder(chatMessageDataBean.nick);
-            if (chatMessageDataBean.actor != null) {
-                spannableStringBuilder.appendExclude(chatMessageDataBean.actor,
-                        new PLVRoundRectSpan()
-                                .marginLeft(4)
-                                .paddingLeft(4)
-                                .paddingRight(4)
-                                .radius(4)
-                                .backgroundColor(PLVFormatUtils.parseColor("#5394F6"))
-                                .textColor(Color.WHITE)
-                                .textSize(10)
-                );
-            }
-            chatroomOverLengthMessageNameTv.setText(spannableStringBuilder);
+            chatroomOverLengthMessageNameTv.setText(PLVUserBadgeRenderer.decorate(chatroomOverLengthMessageNameTv, spannableStringBuilder, chatMessageDataBean.userType, chatMessageDataBean.actor, chatMessageDataBean.authorization, chatMessageDataBean.userLevels, true));
         }
 
         private void setContent(final BaseChatMessageDataBean chatMessageDataBean) {
@@ -425,9 +416,7 @@ public class PLVLCChatOverLengthMessageLayout extends FrameLayout {
 
         private PLVSpannableStringBuilder createActorNickSpan(final BaseChatMessageDataBean chatMessageDataBean) {
             final PLVSpannableStringBuilder spannableStringBuilder = new PLVSpannableStringBuilder();
-            if (!TextUtils.isEmpty(chatMessageDataBean.actor)) {
-                spannableStringBuilder.appendExclude(chatMessageDataBean.actor + "-", new ForegroundColorSpan(PLVFormatUtils.parseColor("#F09343")));
-            }
+            spannableStringBuilder.append(PLVUserBadgeRenderer.prefix(chatroomOverLengthMessageTextTv, chatMessageDataBean.userType, chatMessageDataBean.actor, chatMessageDataBean.authorization, chatMessageDataBean.userLevels, true));
             spannableStringBuilder.appendExclude(chatMessageDataBean.nick + ": ", new ForegroundColorSpan(PLVFormatUtils.parseColor("#F09343")));
             return spannableStringBuilder;
         }
@@ -465,6 +454,8 @@ public class PLVLCChatOverLengthMessageLayout extends FrameLayout {
         private final String nick;
         private final String userType;
         private final String actor;
+        private final PLVAuthorizationBean authorization;
+        private final List<PLVUserLevel> userLevels;
         private final CharSequence message;
         private final boolean isOverLength;
         @Nullable
@@ -475,6 +466,8 @@ public class PLVLCChatOverLengthMessageLayout extends FrameLayout {
             nick = builder.nick;
             userType = builder.userType;
             actor = builder.actor;
+            authorization = builder.authorization == null ? null : builder.authorization.copy();
+            userLevels = PLVUserLevel.snapshot(builder.userLevels);
             message = builder.message;
             isOverLength = builder.isOverLength;
             onOverLengthFullMessage = builder.onOverLengthFullMessage;
@@ -485,6 +478,15 @@ public class PLVLCChatOverLengthMessageLayout extends FrameLayout {
             private String nick;
             private String userType;
             private String actor;
+            private PLVAuthorizationBean authorization;
+
+            public Builder setAuthorization(PLVAuthorizationBean authorization) {
+                this.authorization = authorization;
+                return this;
+            }
+
+            private List<PLVUserLevel> userLevels;
+            public Builder setUserLevels(List<PLVUserLevel> levels) { userLevels = levels; return this; }
             private CharSequence message;
             private boolean isOverLength;
             @Nullable

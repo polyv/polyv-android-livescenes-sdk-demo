@@ -611,13 +611,20 @@ public class PLVSAMoreLayout extends FrameLayout implements View.OnClickListener
     }
 
     private void initMixLayoutButton() {
+        plvsaMoreMixLayout.setVisibility(canChangeMixLayout() ? View.VISIBLE : View.GONE);
+    }
+
+    public void openMixLayout() {
+        if (canChangeMixLayout()) {
+            mixLayout.open();
+        }
+    }
+
+    public boolean canChangeMixLayout() {
         final boolean showMixLayoutButton = PLVChannelFeatureManager.onChannel(liveRoomDataManager.getConfig().getChannelId())
                 .getOrDefault(PLVChannelFeature.STREAMER_SETTING_SHOW_MIX_LAYOUT_BUTTON, true);
-        if (PLVUserAbilityManager.myAbility().hasAbility(PLVUserAbility.STREAMER_ALLOW_CHANGE_MIX_LAYOUT) && showMixLayoutButton) {
-            plvsaMoreMixLayout.setVisibility(View.VISIBLE);
-        } else {
-            plvsaMoreMixLayout.setVisibility(View.GONE);
-        }
+        return PLVUserAbilityManager.myAbility().hasAbility(PLVUserAbility.STREAMER_ALLOW_CHANGE_MIX_LAYOUT)
+                && showMixLayoutButton;
     }
     // </editor-folder>
 
@@ -699,6 +706,9 @@ public class PLVSAMoreLayout extends FrameLayout implements View.OnClickListener
     }
 
     public boolean onBackPressed() {
+        if (mixLayout != null && mixLayout.onBackPressed()) {
+            return true;
+        }
         if (shareLayout != null && shareLayout.onBackPressed()) {
             return true;
         }
@@ -936,7 +946,7 @@ public class PLVSAMoreLayout extends FrameLayout implements View.OnClickListener
             bitrateLayout.open();
         } else if (id == R.id.plvsa_more_mix_iv
                 || id == R.id.plvsa_mix_tv) {
-            mixLayout.open();
+            openMixLayout();
         } else if (id == R.id.plvsa_more_close_room_iv
                 || id == R.id.plvsa_more_close_room_tv) {
             PolyvChatroomManager.getInstance().toggleRoomByEvent(new IPolyvChatroomManager.RequestApiListener<String>() {

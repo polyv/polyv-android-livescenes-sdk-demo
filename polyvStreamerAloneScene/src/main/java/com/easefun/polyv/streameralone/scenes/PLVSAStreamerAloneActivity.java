@@ -73,6 +73,9 @@ import com.plv.livescenes.access.PLVUserAbilityManager;
 import com.plv.livescenes.access.PLVUserRole;
 import com.plv.livescenes.config.PLVLiveChannelType;
 import com.plv.livescenes.streamer.config.PLVStreamerConfig;
+import com.plv.livescenes.streamer.model.PLVTrialLiveLimitException;
+import com.easefun.polyv.livecommon.module.modules.streamer.view.PLVAbsStreamerView;
+import com.easefun.polyv.livecommon.module.utils.PLVToast;
 import com.plv.socket.user.PLVSocketUserConstant;
 import com.plv.thirdpart.blankj.utilcode.util.ScreenUtils;
 
@@ -659,6 +662,28 @@ public class PLVSAStreamerAloneActivity extends PLVBaseActivity {
 
     // <editor-fold defaultstate="collapsed" desc="设置布局回调 - 推流和连麦">
     private void observeStreamerLayout() {
+        streamerLayout.getStreamerPresenter().registerView(new PLVAbsStreamerView() {
+            @Override
+            public void onStreamerError(int errorCode, final Throwable throwable) {
+                if (!(throwable instanceof PLVTrialLiveLimitException)
+                        || isFinishing() || isDestroyed() || streamerFinishLayout == null) {
+                    return;
+                }
+                // Presenter 已经停止推流，此处只更新页面，避免再次执行停播流程。
+                streamerFinishLayout.show();
+                streamerFinishLayout.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing() && !isDestroyed()) {
+                            PLVToast.Builder.context(PLVSAStreamerAloneActivity.this)
+                                    .setText(throwable.getMessage())
+                                    .build()
+                                    .show();
+                        }
+                    }
+                });
+            }
+        });
         //设置view交互事件监听器
         streamerLayout.setOnViewActionListener(new IPLVSAStreamerLayout.OnViewActionListener() {
             @Override
@@ -791,13 +816,6 @@ public class PLVSAStreamerAloneActivity extends PLVBaseActivity {
                     }
                 }
                 return success;
-            }
-
-            @Override
-            public void onChangeLinkMicLayoutType() {
-                if (streamerLayout != null) {
-                    streamerLayout.changeLinkMicLayoutType();
-                }
             }
 
             @Override

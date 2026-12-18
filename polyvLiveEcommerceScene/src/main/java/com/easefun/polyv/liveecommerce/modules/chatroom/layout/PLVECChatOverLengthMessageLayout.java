@@ -1,18 +1,15 @@
 package com.easefun.polyv.liveecommerce.modules.chatroom.layout;
 
+
 import static com.plv.foundationsdk.rx.PLVRxAutoDispose.AutoDisposeKey.autoDisposeKey;
 import static com.plv.foundationsdk.rx.PLVRxAutoDispose.autoDispose;
 import static com.plv.foundationsdk.utils.PLVAppUtils.postToMainThread;
-import static com.plv.foundationsdk.utils.PLVSugarUtil.getOrDefault;
-import static com.plv.foundationsdk.utils.PLVSugarUtil.mapOf;
-import static com.plv.foundationsdk.utils.PLVSugarUtil.pair;
 
 import android.app.Activity;
 import androidx.lifecycle.LifecycleOwner;
 import android.content.Context;
-import android.graphics.Color;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import android.support.annotation.NonNull;
+import android.support.annotation.Nullable;
 import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
@@ -23,30 +20,32 @@ import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.modules.chatroom.presenter.PLVChatroomPresenter;
 import com.easefun.polyv.livecommon.module.utils.span.PLVSpannableStringBuilder;
 import com.easefun.polyv.livecommon.module.utils.span.PLVTextFaceLoader;
 import com.easefun.polyv.livecommon.ui.widget.PLVCopyBoardPopupWindow;
 import com.easefun.polyv.livecommon.ui.widget.menudrawer.PLVMenuDrawer;
 import com.easefun.polyv.livecommon.ui.widget.menudrawer.Position;
-import com.easefun.polyv.livecommon.ui.widget.roundview.PLVRoundRectSpan;
 import com.easefun.polyv.liveecommerce.R;
 import com.plv.foundationsdk.component.exts.AsyncLazy;
 import com.plv.foundationsdk.log.PLVCommonLog;
 import com.plv.foundationsdk.utils.PLVFormatUtils;
 import com.plv.foundationsdk.utils.PLVSugarUtil;
-import com.plv.socket.user.PLVSocketUserConstant;
+import com.plv.socket.user.PLVAuthorizationBean;
+import com.plv.socket.user.PLVUserLevel;
 import com.plv.thirdpart.blankj.utilcode.util.ConvertUtils;
 import com.plv.thirdpart.blankj.utilcode.util.ScreenUtils;
 import com.plv.thirdpart.blankj.utilcode.util.Utils;
 
-import java.util.Map;
 
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.functions.Consumer;
 import io.reactivex.functions.Function;
 import io.reactivex.schedulers.Schedulers;
+
+import java.util.List;
 
 /**
  * @author Hoshiiro
@@ -188,28 +187,10 @@ public class PLVECChatOverLengthMessageLayout extends FrameLayout {
         });
     }
 
-    private static final Map<String, Integer> ACTOR_COLOR_MAP = mapOf(
-            pair(PLVSocketUserConstant.USERTYPE_TEACHER, PLVFormatUtils.parseColor("#F09343")),
-            pair(PLVSocketUserConstant.USERTYPE_ASSISTANT, PLVFormatUtils.parseColor("#598FE5")),
-            pair(PLVSocketUserConstant.USERTYPE_GUEST, PLVFormatUtils.parseColor("#EB6165")),
-            pair(PLVSocketUserConstant.USERTYPE_MANAGER, PLVFormatUtils.parseColor("#33BBC5"))
-    );
 
     private PLVSpannableStringBuilder createActorNickSpan(final BaseChatMessageDataBean chatMessageDataBean) {
         final PLVSpannableStringBuilder spannableStringBuilder = new PLVSpannableStringBuilder();
-        if (ACTOR_COLOR_MAP.containsKey(chatMessageDataBean.userType)) {
-            spannableStringBuilder.appendExclude(chatMessageDataBean.actor,
-                    new PLVRoundRectSpan()
-                            .backgroundColor(getOrDefault(ACTOR_COLOR_MAP.get(chatMessageDataBean.userType), Color.TRANSPARENT))
-                            .marginRight(4)
-                            .paddingRight(4)
-                            .paddingLeft(4)
-                            .radius(9)
-                            .textSize(12)
-                            .textColor(Color.WHITE)
-            );
-        }
-
+        spannableStringBuilder.append(PLVUserBadgeRenderer.prefix(chatroomOverLengthMessageTextTv, chatMessageDataBean.userType, chatMessageDataBean.actor, chatMessageDataBean.authorization, chatMessageDataBean.userLevels, true));
         final String nickSpanContent = chatMessageDataBean.nick + ": ";
         spannableStringBuilder.appendExclude(nickSpanContent, new ForegroundColorSpan(PLVFormatUtils.parseColor("#FFD16B")));
 
@@ -221,6 +202,8 @@ public class PLVECChatOverLengthMessageLayout extends FrameLayout {
         private final String nick;
         private final String userType;
         private final String actor;
+        private final PLVAuthorizationBean authorization;
+        private final List<PLVUserLevel> userLevels;
         private final CharSequence message;
         private final boolean isOverLength;
         @Nullable
@@ -231,6 +214,8 @@ public class PLVECChatOverLengthMessageLayout extends FrameLayout {
             nick = builder.nick;
             userType = builder.userType;
             actor = builder.actor;
+            authorization = builder.authorization == null ? null : builder.authorization.copy();
+            userLevels = PLVUserLevel.snapshot(builder.userLevels);
             message = builder.message;
             isOverLength = builder.isOverLength;
             onOverLengthFullMessage = builder.onOverLengthFullMessage;
@@ -241,6 +226,15 @@ public class PLVECChatOverLengthMessageLayout extends FrameLayout {
             private String nick;
             private String userType;
             private String actor;
+            private PLVAuthorizationBean authorization;
+
+            public Builder setAuthorization(PLVAuthorizationBean authorization) {
+                this.authorization = authorization;
+                return this;
+            }
+
+            private List<PLVUserLevel> userLevels;
+            public Builder setUserLevels(List<PLVUserLevel> levels) { userLevels = levels; return this; }
             private CharSequence message;
             private boolean isOverLength;
             @Nullable

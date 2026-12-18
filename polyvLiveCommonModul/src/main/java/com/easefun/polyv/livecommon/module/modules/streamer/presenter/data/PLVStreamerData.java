@@ -9,6 +9,7 @@ import com.plv.linkmic.PLVLinkMicConstant;
 import com.plv.linkmic.model.PLVNetworkStatusVO;
 import com.plv.linkmic.model.PLVPushDowngradePreference;
 import com.plv.livescenes.linkmic.vo.PLVLinkMicDenoiseType;
+import com.plv.livescenes.streamer.mix.PLVStreamerMixLayoutV2;
 
 import net.polyv.android.common.libs.lang.state.MutableState;
 import net.polyv.android.common.libs.lang.state.State;
@@ -18,6 +19,26 @@ import net.polyv.android.common.libs.lang.state.State;
  */
 public class PLVStreamerData {
     // <editor-fold defaultstate="collapsed" desc="变量">
+    private final MutableLiveData<String> mixBackgroundUrl = new MutableLiveData<>();
+
+    public void postMixBackgroundUrl(String url) {
+        mixBackgroundUrl.postValue(url);
+    }
+
+    public LiveData<String> getMixBackgroundUrl() {
+        return mixBackgroundUrl;
+    }
+
+    private final MutableLiveData<PLVStreamerMixLayoutV2> mixLayout = new MutableLiveData<>();
+
+    public void postMixLayout(PLVStreamerMixLayoutV2 layout) {
+        mixLayout.postValue(layout);
+    }
+
+    public LiveData<PLVStreamerMixLayoutV2> getMixLayout() {
+        return mixLayout;
+    }
+
     //推流状态
     private MutableLiveData<Boolean> streamerStatus = new MutableLiveData<>();
 
