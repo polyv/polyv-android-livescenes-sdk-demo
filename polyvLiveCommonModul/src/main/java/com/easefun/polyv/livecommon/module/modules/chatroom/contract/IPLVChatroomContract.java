@@ -526,9 +526,13 @@ public interface IPLVChatroomContract {
          */
         void onLeaveDiscuss();
 
-        /**
-         * 获取聊天室的数据
-         */
+        /** 仅用于评论氛围 +1 按钮的 1 秒限流，不影响普通发言。 */
+        int SENDVALUE_TOO_FREQUENT = -1001;
+
+        /** 发送氛围评论，保留输入框草稿和引用状态；检查输入权限。 */
+        Pair<Boolean, Integer> sendCommentAtmosphere(String text);
+
+        /** 获取聊天室的数据。 */
         @NonNull
         PLVChatroomData getData();
 

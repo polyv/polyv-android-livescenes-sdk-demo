@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.behavior.PLVChatBehaviorFooter;
 import com.easefun.polyv.livecommon.module.data.IPLVLiveRoomDataManager;
 import com.easefun.polyv.livecommon.module.modules.chatroom.PLVCustomGiftBean;
 import com.easefun.polyv.livecommon.module.modules.chatroom.PLVSpecialTypeTag;
@@ -52,6 +53,7 @@ public class PLVECChatFragment extends PLVBaseFragment {
     //下拉加载历史记录控件
     private SwipeRefreshLayout swipeLoadView;
     //聊天区域
+    private PLVChatBehaviorFooter behaviorFooter;
     private PLVMessageRecyclerView chatMsgRv;
     private PLVECChatMessageAdapter chatMessageAdapter;
     private PLVECChatMessageAdapter.OnViewActionListener messageAdapterListener;
@@ -75,11 +77,16 @@ public class PLVECChatFragment extends PLVBaseFragment {
 
     // <editor-folder defaultstate="collapsed" desc="初始化View">
     private void initView() {
+        if (behaviorFooter != null) {
+            behaviorFooter.dispose();
+            behaviorFooter = null;
+        }
         chatMsgRv = findViewById(R.id.chat_msg_rv);
         PLVMessageRecyclerView.setLayoutManager(chatMsgRv).setStackFromEnd(true);
         chatMsgRv.addItemDecoration(new PLVMessageRecyclerView.SpacesItemDecoration(ConvertUtils.dp2px(4)));
         chatMessageAdapter = new PLVECChatMessageAdapter();
         chatMsgRv.setAdapter(chatMessageAdapter);
+        bindBehaviorReminder();
         chatMessageAdapter.setAllowReplyMessage(
                 PLVChannelFeatureManager.onChannel(liveRoomDataManager.getConfig().getChannelId())
                         .isFeatureSupport(PLVChannelFeature.LIVE_CHATROOM_VIEWER_QUOTE_REPLY)
@@ -143,8 +150,17 @@ public class PLVECChatFragment extends PLVBaseFragment {
     // <editor-fold defaultstate="collapsed" desc="初始化数据">
     public void init(final IPLVLiveRoomDataManager liveRoomDataManager) {
         this.liveRoomDataManager = liveRoomDataManager;
+        bindBehaviorReminder();
     }
     // </editor-fold>
+
+    private void bindBehaviorReminder() {
+        if (behaviorFooter == null && chatMsgRv != null && chatroomPresenter != null
+                && liveRoomDataManager != null && liveRoomDataManager.getConfig().isLive()) {
+            behaviorFooter = new PLVChatBehaviorFooter(
+                    chatMsgRv, chatroomPresenter.getData().getBehaviorReminder(), liveRoomDataManager, true, () -> false);
+        }
+    }
 
     // <editor-folder defaultstate="collapsed" desc="对外API">
     public IPLVChatroomContract.IChatroomView getChatroomView() {
@@ -233,6 +249,7 @@ public class PLVECChatFragment extends PLVBaseFragment {
         public void setPresenter(@NonNull IPLVChatroomContract.IChatroomPresenter presenter) {
             super.setPresenter(presenter);
             chatroomPresenter = presenter;
+            bindBehaviorReminder();
         }
 
         @Override

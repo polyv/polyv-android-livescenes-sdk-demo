@@ -10,6 +10,7 @@ import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.PLVStringTruncator;
 import com.easefun.polyv.livecommon.ui.widget.itemview.PLVBaseViewData;
 import com.easefun.polyv.liveecommerce.R;
@@ -90,7 +91,7 @@ public class PLVECChatMessageProductClickViewHolder extends PLVECChatMessageComm
             }, actionStart, actionEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
             // 4. 赋值给 TextView
-            productClickTipsTv.setText(spannable);
+            productClickTipsTv.setText(PLVUserBadgeRenderer.levels(productClickTipsTv, productClickEvent.getUserLevels(), true).append(spannable));
             // 关键：必须设置这个才能响应点击
             productClickTipsTv.setMovementMethod(LinkMovementMethod.getInstance());
             // 防止点击时出现背景色

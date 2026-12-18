@@ -378,7 +378,7 @@
     <string name="plv_streamer_mix_single_description">显示第一画面</string>
     <string name="plv_streamer_mix_speaker_title">底部悬浮</string>
     <string name="plv_streamer_mix_speaker_description">底部叠加平铺</string>
-    <string name="plv_streamer_mix_list_right_title">右侧列表</string>
+    <string name="plv_streamer_mix_list_right_title">右侧布局</string>
     <string name="plv_streamer_mix_list_right_description">右侧平铺演示</string>
     <string name="plv_streamer_mix_background_setting">背景设置</string>
     <string name="plv_streamer_mix_background_image_black">炫彩黑</string>
@@ -785,4 +785,11 @@
     <string name="plv_playback_seek_forward_seconds">快进%1$d秒</string>
     <string name="plv_playback_seek_play">播放</string>
     <string name="plv_playback_seek_pause">暂停</string>
+    <string name="plv_chat_behavior_visit">来了</string>
+    <string name="plv_chat_behavior_like">赞了</string>
+    <string name="plv_chat_behavior_follow">关注了主讲</string>
+    <string name="plv_chat_behavior_reconnect">聊天室重新连接成功</string>
+    <string name="plv_product_hot_banner_tip">热卖</string>
+    <string name="plv_product_hot_banner_unavailable">商品暂不可购买</string>
+    <string name="plv_product_hot_banner_inner">当前客户端暂不支持直接购买</string>
 </resources>

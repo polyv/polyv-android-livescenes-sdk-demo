@@ -993,6 +993,7 @@ public class PLVLCLiveMediaLayout extends FrameLayout implements IPLVLCMediaLayo
 
     @Override
     public void destroy() {
+        if (chatLandscapeLayout != null) { chatLandscapeLayout.destroyProductHotBanner(); }
         if (livePlayerPresenter != null) {
             livePlayerPresenter.destroy();
         }

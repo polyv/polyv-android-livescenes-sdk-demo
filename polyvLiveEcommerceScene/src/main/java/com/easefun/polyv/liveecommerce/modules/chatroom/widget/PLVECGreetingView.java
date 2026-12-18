@@ -10,6 +10,7 @@ import android.view.animation.TranslateAnimation;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.PLVStringTruncator;
 import com.easefun.polyv.liveecommerce.R;
 import com.plv.foundationsdk.log.PLVCommonLog;
@@ -19,16 +20,18 @@ import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.livescenes.model.PLVLiveClassDetailVO;
 import com.plv.socket.event.login.PLVLoginEvent;
 import com.plv.socket.impl.PLVSocketManager;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import com.plv.socket.user.PLVUserLevel;
 
 import io.reactivex.Observable;
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.functions.Consumer;
 import io.reactivex.schedulers.Schedulers;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class PLVECGreetingView extends FrameLayout {
     private static final String TAG = "PLVECGreetingView";
@@ -77,6 +80,7 @@ public class PLVECGreetingView extends FrameLayout {
         }
 
         SpannableStringBuilder span;
+        List<PLVUserLevel> levels = Collections.emptyList();
         if (loginEventList.size() >= 10) {
             StringBuilder stringBuilder = new StringBuilder();
             int lf = 0;
@@ -105,13 +109,14 @@ public class PLVECGreetingView extends FrameLayout {
             loginEventList.clear();
         } else {
             PLVLoginEvent loginEvent = loginEventList.remove(0);
+            levels = loginEvent.getUser().getUserLevels();
             String viewerName = maskViewerName(loginEvent);
             viewerName = PLVStringTruncator.truncateToMax6ChineseWidth(viewerName);
             String fullText = "欢迎" + viewerName + "加入";
             if (classDetailVO != null && classDetailVO.getData() != null && classDetailVO.getData().visitEffectEnabled()) {
                 fullText = classDetailVO.getData().getJoinVisitEffectTip(viewerName);
             }
-            span = new SpannableStringBuilder(fullText);
+            span = PLVUserBadgeRenderer.levels(greetTv, loginEvent.getUser().getUserLevels(), true).append(fullText);
 
             /**
              * ///暂时保留该代码
@@ -119,6 +124,7 @@ public class PLVECGreetingView extends FrameLayout {
              */
          }
         final SpannableStringBuilder finalSpan = span;
+        final List<PLVUserLevel> finalLevels = levels;
 
         acceptLoginDisposable = Observable.just(1)
                 .observeOn(AndroidSchedulers.mainThread())
@@ -126,6 +132,7 @@ public class PLVECGreetingView extends FrameLayout {
                     @Override
                     public void accept(Integer integer) throws Exception {
                         setVisibility(View.VISIBLE);
+                        PLVUserBadgeRenderer.applyEffectBackground(greetTv, finalLevels);
                         greetTv.setText(finalSpan);
                         TranslateAnimation animation = new TranslateAnimation(-getWidth(), 0f, 0f, 0f);
                         animation.setDuration(500);

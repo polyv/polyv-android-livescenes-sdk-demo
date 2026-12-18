@@ -378,7 +378,7 @@
     <string name="plv_streamer_mix_single_description">첫 번째 화면 표시</string>
     <string name="plv_streamer_mix_speaker_title">하단 부상</string>
     <string name="plv_streamer_mix_speaker_description">아래쪽 중첩 배열</string>
-    <string name="plv_streamer_mix_list_right_title">오른쪽 목록</string>
+    <string name="plv_streamer_mix_list_right_title">오른쪽 레이아웃</string>
     <string name="plv_streamer_mix_list_right_description">오른쪽 배열 프레젠테이션</string>
     <string name="plv_streamer_mix_background_setting">배경 설정</string>
     <string name="plv_streamer_mix_background_image_black">블랙</string>
@@ -785,4 +785,11 @@
     <string name="plv_playback_seek_forward_seconds">%1$d초 앞으로</string>
     <string name="plv_playback_seek_play">재생</string>
     <string name="plv_playback_seek_pause">일시 정지</string>
+    <string name="plv_chat_behavior_visit">입장했습니다</string>
+    <string name="plv_chat_behavior_like">좋아요를 눌렀습니다</string>
+    <string name="plv_chat_behavior_follow">진행자를 팔로우했습니다</string>
+    <string name="plv_chat_behavior_reconnect">채팅방에 다시 연결되었습니다</string>
+    <string name="plv_product_hot_banner_tip">인기 상품</string>
+    <string name="plv_product_hot_banner_unavailable">현재 구매할 수 없는 상품입니다</string>
+    <string name="plv_product_hot_banner_inner">이 앱에서는 직접 구매할 수 없습니다</string>
 </resources>

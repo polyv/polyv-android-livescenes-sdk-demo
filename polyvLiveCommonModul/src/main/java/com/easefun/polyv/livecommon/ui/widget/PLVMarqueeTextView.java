@@ -2,12 +2,12 @@ package com.easefun.polyv.livecommon.ui.widget;
 
 import android.content.Context;
 import android.content.res.TypedArray;
-import android.graphics.Rect;
 import android.support.v7.widget.AppCompatTextView;
-import android.text.TextPaint;
+import android.text.Layout;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.animation.LinearInterpolator;
 import android.widget.Scroller;
 
@@ -62,6 +62,8 @@ public class PLVMarqueeTextView extends AppCompatTextView {
      */
     private int mFirstScrollDelay;
     private Runnable runnable;
+    private ViewTreeObserver.OnPreDrawListener prepareScrollListener;
+    private int scrollGeneration;
     private int rollDuration;
     private boolean isStopToCenter;
     private boolean useTotalTime;
@@ -102,7 +104,8 @@ public class PLVMarqueeTextView extends AppCompatTextView {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(runnable);
+        stopScroll();
+        onGetRollDurationListener = null;
     }
 
     public void setStopToCenter(boolean isStopToCenter) {
@@ -113,7 +116,7 @@ public class PLVMarqueeTextView extends AppCompatTextView {
      * 开始滚动
      */
     public void startScroll() {
-        mPaused = true;
+        stopScroll();
         mFirst = true;
         resumeScroll();
     }
@@ -122,35 +125,48 @@ public class PLVMarqueeTextView extends AppCompatTextView {
      * 继续滚动
      */
     public void resumeScroll() {
-        if (!mPaused)
+        if (!mPaused || prepareScrollListener != null || runnable != null) {
             return;
-        // 设置水平滚动
+        }
         setHorizontallyScrolling(true);
-
-        // 使用 LinearInterpolator 进行滚动
         if (mScroller == null) {
-            mScroller = new Scroller(this.getContext(), new LinearInterpolator(getContext(), null));
+            mScroller = new Scroller(getContext(), new LinearInterpolator(getContext(), null));
             setScroller(mScroller);
         }
-        /**
-         * ///暂时保留
-         * if (getWidth() > 0) {//parent can invalidate
-         *     scroll();
-         * } else {
-         */
-        runnable = new Runnable() {
+        // setText/父布局显示都会触发重新测量，等待本帧布局完成后再确定滚动距离。
+        prepareScrollListener = new ViewTreeObserver.OnPreDrawListener() {
             @Override
-            public void run() {
-                scroll();
+            public boolean onPreDraw() {
+                if (getWidth() > 0 && !isLayoutRequested()) {
+                    cancelPendingScroll();
+                    scroll();
+                }
+                return true;
             }
         };
-        post(runnable);
-        /**
-         * }
-         */
+        getViewTreeObserver().addOnPreDrawListener(prepareScrollListener);
+        getRootView().invalidate();
+    }
+
+    private void cancelPendingScroll() {
+        if (runnable != null) {
+            removeCallbacks(runnable);
+            runnable = null;
+        }
+        if (prepareScrollListener != null) {
+            if (getViewTreeObserver().isAlive()) {
+                getViewTreeObserver().removeOnPreDrawListener(prepareScrollListener);
+            }
+            prepareScrollListener = null;
+        }
     }
 
     private void scroll() {
+        final int generation = scrollGeneration;
+        if (calculateScrollingLen() == 0) {
+            callOnFirstGetRollDuration(0);
+            return;
+        }
         if (mXPaused == 0)
             mXPaused = -1 * getWidth();
         int scrollingLen = calculateScrollingLen();
@@ -160,16 +176,12 @@ public class PLVMarqueeTextView extends AppCompatTextView {
         if (scrollingLen < getWidth()) {
             durationDouble = durationDouble / (getWidth() / (float) scrollingLen);
         }
-        int tmpDistance = distance;
         rollDuration = (int) durationDouble;
-        if (isStopToCenter && mXPaused < 0) {
-            if (scrollingLen >= getWidth())
-                distance = Math.abs(mXPaused);
-            else
-                distance = Math.abs(mXPaused) - (getWidth() - scrollingLen) / 2;
-            rollDuration = (int) (rollDuration / (tmpDistance * 1.0f / distance));
-        }
         if (isStopToCenter) {
+            int targetX = scrollingLen >= getWidth()
+                    ? scrollingLen - getWidth() : -(getWidth() - scrollingLen) / 2;
+            distance = targetX - mXPaused;
+            rollDuration = (int) (mRollingInterval * (double) distance / getWidth());
             setGravity(Gravity.LEFT);
         }
         final int finalDistance = distance;
@@ -182,9 +194,17 @@ public class PLVMarqueeTextView extends AppCompatTextView {
         }
         if (mFirst) {
             callOnFirstGetRollDuration(rollDuration);
+            if (generation != scrollGeneration) {
+                return;
+            }
             runnable = new Runnable() {
                 @Override
                 public void run() {
+                    runnable = null;
+                    if (generation != scrollGeneration) {
+                        return;
+                    }
+                    scrollTo(mXPaused, 0);
                     setVisibility(View.VISIBLE);//gone不能获取宽高，需使用invisible
                     mScroller.startScroll(mXPaused, 0, finalDistance, 0, rollDuration);
                     invalidate();
@@ -202,8 +222,9 @@ public class PLVMarqueeTextView extends AppCompatTextView {
 
     private void callOnFirstGetRollDuration(int rollDuration) {
         if (onGetRollDurationListener != null) {
-            onGetRollDurationListener.onFirstGetRollDuration(rollDuration);
+            OnGetRollDurationListener listener = onGetRollDurationListener;
             onGetRollDurationListener = null;
+            listener.onFirstGetRollDuration(rollDuration);
         }
     }
 
@@ -211,31 +232,26 @@ public class PLVMarqueeTextView extends AppCompatTextView {
      * 暂停滚动
      */
     public void pauseScroll() {
-        if (null == mScroller)
-            return;
-
-        if (mPaused)
-            return;
-
+        scrollGeneration++;
+        cancelPendingScroll();
+        if (mScroller != null) {
+            if (!mPaused) {
+                mXPaused = mScroller.getCurrX();
+            }
+            mScroller.abortAnimation();
+        }
         mPaused = true;
-
-        mXPaused = mScroller.getCurrX();
-
-        mScroller.abortAnimation();
     }
 
     /**
      * 停止滚动，并回到初始位置
      */
     public void stopScroll() {
-        if (null == mScroller) {
-            return;
-        }
-        mPaused = true;
-        if (!isStopToCenter) {
-            mScroller.startScroll(0, 0, 0, 0, 0);//src
-        }
+        pauseScroll();
         mXPaused = 0;
+        if (!isStopToCenter) {
+            scrollTo(0, 0);
+        }
     }
 
     /**
@@ -244,11 +260,8 @@ public class PLVMarqueeTextView extends AppCompatTextView {
      * @return 滚动的距离
      */
     public int calculateScrollingLen() {
-        TextPaint tp = getPaint();
-        Rect rect = new Rect();
-        String strTxt = getText().toString();
-        tp.getTextBounds(strTxt, 0, strTxt.length(), rect);
-        return rect.width();
+        // 保留 ReplacementSpan（会员等级图标、文字）的实际宽度。
+        return (int) Math.ceil(Layout.getDesiredWidth(getText(), getPaint()));
     }
 
     @Override
@@ -274,10 +287,10 @@ public class PLVMarqueeTextView extends AppCompatTextView {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (isStopToCenter) {
-            if (mScroller != null && mScroller.isFinished()) {
-                setGravity(Gravity.CENTER);
-            }
+        if (isStopToCenter && mPaused && prepareScrollListener == null && runnable == null
+                && mScroller != null && mScroller.isFinished()) {
+            int textWidth = calculateScrollingLen();
+            scrollTo(textWidth >= getWidth() ? textWidth - getWidth() : -(getWidth() - textWidth) / 2, 0);
         }
     }
 

@@ -19,6 +19,11 @@ import android.widget.TextView;
 import com.easefun.polyv.livecloudclass.R;
 import com.easefun.polyv.livecloudclass.modules.chatroom.adapter.PLVLCChatCommonMessageList;
 import com.easefun.polyv.livecloudclass.modules.pagemenu.member.PLVLCMemberListLandLayout;
+import com.easefun.polyv.livecommon.module.modules.chatroom.atmosphere.PLVCommentAtmosphereView;
+import com.easefun.polyv.livecommon.module.data.IPLVLiveRoomDataManager;
+import com.easefun.polyv.livecommon.module.modules.commodity.hotbanner.PLVProductHotBannerView;
+import com.plv.socket.event.commodity.PLVProductContentBean;
+import android.util.Pair;
 import com.easefun.polyv.livecommon.module.modules.chatroom.PLVSpecialTypeTag;
 import com.easefun.polyv.livecommon.module.modules.chatroom.contract.IPLVChatroomContract;
 import com.easefun.polyv.livecommon.module.modules.chatroom.holder.PLVChatMessageItemType;
@@ -68,6 +73,7 @@ public class PLVLCChatLandscapeLayout extends FrameLayout {
 
     //下拉加载历史记录控件
     private SwipeRefreshLayout swipeLoadView;
+    private PLVProductHotBannerView productHotBannerView;
 
     //是否打开
     private boolean toShow = true;
@@ -121,6 +127,30 @@ public class PLVLCChatLandscapeLayout extends FrameLayout {
         chatCommonMessageList.attachToParent(swipeLoadView, true);//聊天信息列表附加到下拉控件中
     }
 
+    public interface OnProductClickListener {
+        void onClick(PLVProductContentBean product);
+    }
+
+    public void initProductHotBanner(IPLVLiveRoomDataManager room, OnProductClickListener listener) {
+        productHotBannerView.bind(room, new PLVProductHotBannerView.Actions() {
+            @Override public boolean isChatVisible() {
+                return !isCloseRoomStatus
+                        && chatCommonMessageList != null && chatCommonMessageList.isLandscapeLayout();
+            }
+            @Override public void openProduct(PLVProductContentBean product) { listener.onClick(product); }
+            @Override public void onVisibilityChanged(boolean showing) {
+                PLVCommentAtmosphereView atmosphere = findViewById(R.id.plv_comment_atmosphere);
+                FrameLayout.LayoutParams atmosphereParams = (FrameLayout.LayoutParams) atmosphere.getLayoutParams();
+                atmosphereParams.topMargin = showing ? ConvertUtils.dp2px(66) : 0;
+                atmosphere.setLayoutParams(atmosphereParams);
+            }
+        });
+    }
+
+    public void destroyProductHotBanner() {
+        if (productHotBannerView != null) { productHotBannerView.destroy(); }
+    }
+
     public void setIsChatPlaybackLayout(boolean isChatPlaybackLayout) {
         this.isChatPlaybackLayout = isChatPlaybackLayout;
     }
@@ -146,6 +176,7 @@ public class PLVLCChatLandscapeLayout extends FrameLayout {
 
         //未读信息view
         unreadMsgTv = findViewById(R.id.unread_msg_tv);
+        productHotBannerView = findViewById(R.id.plv_product_hot_banner);
 
         //下拉控件
         swipeLoadView = findViewById(R.id.swipe_load_view);
@@ -307,6 +338,17 @@ public class PLVLCChatLandscapeLayout extends FrameLayout {
         public void setPresenter(@NonNull IPLVChatroomContract.IChatroomPresenter presenter) {
             super.setPresenter(presenter);
             chatroomPresenter = presenter;
+            PLVCommentAtmosphereView atmosphereView = findViewById(R.id.plv_comment_atmosphere);
+            atmosphereView.bind(presenter.getData().getCommentAtmosphere(), new PLVCommentAtmosphereView.Actions() {
+                @Override public boolean isChatVisible() { return isLiveType && !isChatPlaybackLayout; }
+                @Override public boolean canSend() { return !isCloseRoomStatus && !isFocusModeStatus; }
+                @Override public void send(String text) {
+                    Pair<Boolean, Integer> result = chatroomPresenter.sendCommentAtmosphere(text);
+                    if (!result.first && result.second != IPLVChatroomContract.IChatroomPresenter.SENDVALUE_TOO_FREQUENT) {
+                        ToastUtils.showShort(PLVAppUtils.getString(R.string.plv_chat_toast_send_msg_failed) + ": " + result.second);
+                    }
+                }
+            });
             if (isChatPlaybackLayout) {
                 return;
             }

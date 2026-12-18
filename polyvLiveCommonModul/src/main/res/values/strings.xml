@@ -378,7 +378,7 @@
     <string name="plv_streamer_mix_single_description">Display the first screen</string>
     <string name="plv_streamer_mix_speaker_title">Bottom suspension</string>
     <string name="plv_streamer_mix_speaker_description">Bottom stacking and tiling</string>
-    <string name="plv_streamer_mix_list_right_title">List on the right</string>
+    <string name="plv_streamer_mix_list_right_title">Right layout</string>
     <string name="plv_streamer_mix_list_right_description">Flat demonstration on the right side</string>
     <string name="plv_streamer_mix_background_setting">Background settings</string>
     <string name="plv_streamer_mix_background_image_black">Black</string>
@@ -785,4 +785,11 @@
     <string name="plv_playback_seek_forward_seconds">Forward %1$d seconds</string>
     <string name="plv_playback_seek_play">Play</string>
     <string name="plv_playback_seek_pause">Pause</string>
+    <string name="plv_chat_behavior_visit">joined</string>
+    <string name="plv_chat_behavior_like">liked</string>
+    <string name="plv_chat_behavior_follow">followed the host</string>
+    <string name="plv_chat_behavior_reconnect">Chat reconnected successfully</string>
+    <string name="plv_product_hot_banner_tip">Hot sale</string>
+    <string name="plv_product_hot_banner_unavailable">This product is currently unavailable</string>
+    <string name="plv_product_hot_banner_inner">Direct purchase is not supported in this app</string>
 </resources>

@@ -3,8 +3,10 @@ package com.easefun.polyv.liveecommerce.modules.chatroom;
 import android.view.View;
 import android.widget.TextView;
 
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.ui.widget.itemview.PLVBaseViewData;
 import com.easefun.polyv.liveecommerce.R;
+import com.plv.livescenes.chatroom.PLVChatUserUtils;
 import com.plv.socket.event.chat.PLVRewardEvent;
 
 /**
@@ -25,7 +27,7 @@ public class PLVECChatMessageRewardViewHolder extends PLVECChatMessageCommonView
             PLVRewardEvent rewardEvent = (PLVRewardEvent) messageData;
             if (chatMsgTv != null) {
                 if (rewardEvent.getObjects() != null) {
-                    chatMsgTv.setText((CharSequence) rewardEvent.getObjects()[0]);
+                    chatMsgTv.setText(PLVUserBadgeRenderer.levels(chatMsgTv, PLVChatUserUtils.rewardLevels(rewardEvent), true).append((CharSequence) rewardEvent.getObjects()[0]));
                 }
             }
         }

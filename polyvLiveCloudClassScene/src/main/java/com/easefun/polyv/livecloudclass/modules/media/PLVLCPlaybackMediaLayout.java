@@ -732,6 +732,7 @@ public class PLVLCPlaybackMediaLayout extends FrameLayout implements IPLVLCMedia
 
     @Override
     public void destroy() {
+        if (chatLandscapeLayout != null) { chatLandscapeLayout.destroyProductHotBanner(); }
         if (playbackPlayerPresenter != null) {
             playbackPlayerPresenter.destroy();
         }

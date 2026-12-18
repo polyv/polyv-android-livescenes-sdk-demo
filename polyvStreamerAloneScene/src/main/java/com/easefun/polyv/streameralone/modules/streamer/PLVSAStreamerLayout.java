@@ -17,7 +17,6 @@ import android.os.Build;
 import android.support.annotation.NonNull;
 import android.support.annotation.Nullable;
 import android.support.v7.widget.GridLayoutManager;
-import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.support.v7.widget.SimpleItemAnimator;
 import android.text.TextUtils;
@@ -78,6 +77,8 @@ import com.plv.livescenes.access.PLVUserAbilityManager;
 import com.plv.livescenes.access.PLVUserRole;
 import com.plv.livescenes.streamer.IPLVStreamerManager;
 import com.plv.livescenes.streamer.config.PLVStreamerConfig;
+import com.plv.livescenes.streamer.mix.PLVStreamerMixLayoutV2;
+import com.plv.livescenes.streamer.model.PLVTrialLiveLimitException;
 import com.plv.socket.event.linkmic.PLVJoinAnswerSEvent;
 import com.plv.socket.event.linkmic.PLVJoinResponseSEvent;
 import com.plv.socket.user.PLVSocketUserBean;
@@ -114,8 +115,10 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
     private IPLVStreamerContract.IStreamerPresenter streamerPresenter;
     //view
     private PLVMultiModeRecyclerViewLayout plvsaStreamerRvLayout;
-    //one2more模式的主视图
-    private View mainView;
+    private PLVSAMixPreviewLayoutManager mixPreview;
+    private boolean previewLandscape;
+    private ImageView mixCanvasBg;
+    private View rightListToggle;
     //占位View
     private View placeholderView;
     //adapter
@@ -178,18 +181,18 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
         plvsaStreamerRvLayout = findViewById(R.id.plvsa_streamer_rv_layout);
         linkMicBgIv = findViewById(R.id.plvsa_streamer_bg_iv);
 
+        //启动前台服务，防止在后台被杀
+        PLVForegroundService.startForegroundService(PLVSAStreamerAloneActivity.class, PLVAppUtils.getString(R.string.plvsa_streamer_alone_scene_name), R.drawable.plvsa_ic_launcher);
+        //防止自动息屏、锁屏
+        setKeepScreenOn(true);
+
+        initLinkMicInvitationLayout();
+        observeSpeakerPermissionChange();
+    }
+
+    private void initGuestRecyclerView() {
         //init RecyclerView
         PLVNoInterceptTouchRecyclerView plvsaStreamerRv = plvsaStreamerRvLayout.getRecyclerView();
-        plvsaStreamerRv.setLayoutManager(new LinearLayoutManager(getContext(), RecyclerView.VERTICAL, false) {
-            @Override
-            public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
-                try {
-                    super.onLayoutChildren(recycler, state);
-                } catch (IndexOutOfBoundsException e) {
-                    // ignore IndexOutOfBoundsException: Inconsistency detected. Invalid view holder adapter positionViewHolder
-                }
-            }
-        });
         //禁用RecyclerView默认动画
         plvsaStreamerRv.getItemAnimator().setAddDuration(0);
         plvsaStreamerRv.getItemAnimator().setChangeDuration(0);
@@ -211,14 +214,6 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
             }
         };
         plvsaStreamerRv.setLayoutManager(gridLayoutManager);
-
-        //启动前台服务，防止在后台被杀
-        PLVForegroundService.startForegroundService(PLVSAStreamerAloneActivity.class, PLVAppUtils.getString(R.string.plvsa_streamer_alone_scene_name), R.drawable.plvsa_ic_launcher);
-        //防止自动息屏、锁屏
-        setKeepScreenOn(true);
-
-        initLinkMicInvitationLayout();
-        observeSpeakerPermissionChange();
     }
 
     private void initLinkMicInvitationLayout() {
@@ -390,6 +385,29 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
         final boolean isDefaultBackCamera = PLVChannelFeatureManager.onChannel(liveRoomDataManager.getConfig().getChannelId())
                 .getOrDefault(PLVChannelFeature.STREAMER_ALONE_DEFAULT_BACK_CAMERA, false);
 
+        if (isGuest()) {
+            initGuestRecyclerView();
+        } else {
+            mixPreview = new PLVSAMixPreviewLayoutManager(streamerAdapter);
+            ViewGroup.LayoutParams params = plvsaStreamerRvLayout.getLayoutParams();
+            params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            plvsaStreamerRvLayout.setLayoutParams(params);
+            plvsaStreamerRvLayout.getRecyclerView().setItemAnimator(null);
+            plvsaStreamerRvLayout.getRecyclerView().setLayoutManager(mixPreview);
+            mixCanvasBg = findViewById(R.id.plvsa_mix_canvas_bg);
+            mixCanvasBg.setVisibility(VISIBLE);
+            rightListToggle = findViewById(R.id.plvsa_right_list_toggle);
+            rightListToggle.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    v.setSelected(!v.isSelected());
+                    v.setRotation(v.isSelected() ? 180F : 0F);
+                    mixPreview.setCollapsed(v.isSelected());
+                }
+            });
+            streamerAdapter.setItemType(PLVSAStreamerAdapter.ITEM_TYPE_MIX_PREVIEW);
+        }
+
         streamerPresenter = new PLVStreamerPresenter(liveRoomDataManager);
         streamerPresenter.registerView(streamerView);
         streamerPresenter.setCameraDirection(!isDefaultBackCamera);
@@ -402,7 +420,33 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
 
         linkMicInvitationLayout.setIsOnlyAudio(liveRoomDataManager.isOnlyAudio());
 
-        observePushResolutionRatio();
+        if (isGuest()) {
+            observePushResolutionRatio();
+        } else {
+            streamerPresenter.getData().getMixBackgroundUrl().observe((LifecycleOwner) getContext(),
+                    new Observer<String>() {
+                        @Override
+                        public void onChanged(@Nullable String url) {
+                            if (!TextUtils.isEmpty(url)) {
+                                PLVImageLoader.getInstance().loadImage(url, mixCanvasBg);
+                            }
+                        }
+                    });
+            streamerPresenter.getData().getMixLayout().observe((LifecycleOwner) getContext(),
+                    new Observer<PLVStreamerMixLayoutV2>() {
+                        @Override
+                        public void onChanged(@Nullable PLVStreamerMixLayoutV2 layout) {
+                            updateMixPreview();
+                        }
+                    });
+            streamerPresenter.getData().getIsStartShareScreen().observe((LifecycleOwner) getContext(),
+                    new Observer<Boolean>() {
+                        @Override
+                        public void onChanged(@Nullable Boolean sharing) {
+                            updateMixPreview();
+                        }
+                    });
+        }
 
         observeData();
 
@@ -438,18 +482,6 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
             return;
         }
         streamerPresenter.zoomLocalCamera(scaleFactor);
-    }
-
-    @Override
-    public void changeLinkMicLayoutType() {
-        if (plvsaStreamerRvLayout == null) {
-            return;
-        }
-        if (plvsaStreamerRvLayout.getCurrentMode() == PLVMultiModeRecyclerViewLayout.MODE_TILED) {
-            changeToOneToMore();
-        } else {
-            changeToTiled();
-        }
     }
 
     @Override
@@ -525,6 +557,9 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
     @Override
     public void startLive() {
         streamerAdapter.updateEnterLive(true);
+        if (mixPreview != null) {
+            updateRightListToggle();
+        }
         streamerPresenter.startLiveStream();
     }
 
@@ -658,7 +693,12 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
             super.onStreamerEngineCreatedSuccess(linkMicUid, linkMicList);
             streamerAdapter.setMyLinkMicId(linkMicUid);
             streamerAdapter.setDataList(linkMicList);
-            updateLinkMicListLayout();
+            if (mixPreview != null) {
+                plvsaStreamerRvLayout.getRecyclerView().setAdapter(streamerAdapter);
+                updateRightListToggle();
+            } else {
+                updateLinkMicListLayout();
+            }
             if (isGuest()) {
                 for (PLVLinkMicItemDataBean user : linkMicList) {
                     if (TextUtils.equals(linkMicUid, user.getLinkMicId())) {
@@ -738,6 +778,10 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
         @Override
         public void onStreamerError(final int errorCode, final Throwable throwable) {
             super.onStreamerError(errorCode, throwable);
+            // 试用时长到限由 Activity 显示结束页并提示，不走通用的重启弹窗。
+            if (throwable instanceof PLVTrialLiveLimitException) {
+                return;
+            }
             post(new Runnable() {
                 @Override
                 public void run() {
@@ -1047,69 +1091,6 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
     }
 
     /**
-     * 更新一对多的主讲模式连麦布局
-     */
-    private void updateOneToMoreLinkMicLayout(){
-        if(plvsaStreamerRvLayout.getCurrentMode() != PLVMultiModeRecyclerViewLayout.MODE_ONE_TO_MORE){
-            //不是一对多的主讲模式的布局不用更新
-            return;
-        }
-
-        streamerAdapter.setItemType(PLVSAStreamerAdapter.ITEM_TYPE_ONE_TO_MORE);
-
-        boolean isPortrait = ScreenUtils.isPortrait();
-
-        boolean isOnlyTeacher = streamerAdapter.getItemCount() <= 1;
-
-        //更新MainView视图
-        plvsaStreamerRvLayout.clearMainView();
-        streamerAdapter.releaseMainViewHolder();
-        final PLVSAStreamerAdapter.StreamerItemViewHolder viewHolder = streamerAdapter.createMainViewHolder(plvsaStreamerRvLayout.getMainContainer());
-        viewHolder.changeRectLyToMatchParent();
-        mainView = viewHolder.itemView;
-        //将维护的viewHolder副本添加到主布局上，实现一对多主讲模式
-        plvsaStreamerRvLayout.addViewToMain(mainView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        //修改主画面尺寸
-        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) plvsaStreamerRvLayout.getMainContainer().getLayoutParams();
-        if (params != null) {
-            params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            if (isOnlyTeacher) {
-                params.topMargin = 0;
-                params.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            } else {
-                params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                if (isPortrait) {
-                    params.topMargin = ConvertUtils.dp2px(78);
-                } else {
-                    params.topMargin = 0;
-                }
-            }
-            params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        }
-        streamerAdapter.updateMainViewHolder();
-
-        //修改连麦列表尺寸
-        RelativeLayout.LayoutParams layoutParams = (RelativeLayout.LayoutParams) plvsaStreamerRvLayout.getRecyclerView().getLayoutParams();
-        if(layoutParams != null){
-            layoutParams.width = isOnlyTeacher ? 0 : ScreenUtils.getScreenOrientatedWidth() / 3;
-            layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            layoutParams.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-            if(!isPortrait){
-                layoutParams.topMargin = 0;
-                layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            } else {
-                layoutParams.topMargin = ConvertUtils.dp2px(78);
-                layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-            }
-        }
-        gridLayoutManager.setSpanCount(1);
-        gridLayoutManager.requestLayout();
-
-        plvsaStreamerRvLayout.getRecyclerView().setAdapter(streamerAdapter);
-    }
-
-    /**
      * 更新占位模式布局，用于嘉宾登录时，讲师占位
      */
     private void updatePlaceholderLayout(){
@@ -1184,18 +1165,59 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
         plvsaStreamerRvLayout.setLayoutParams(lp);
     }
 
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mixPreview == null) {
+            return;
+        }
+        mixCanvasBg.layout(mixPreview.canvasBounds.left, mixPreview.canvasBounds.top,
+                mixPreview.canvasBounds.right, mixPreview.canvasBounds.bottom);
+        if (rightListToggle.getVisibility() == VISIBLE && mixPreview.getChildCount() > 0) {
+            // 展开时紧贴首画面右缘，收起时跟随画布右缘。
+            rightListToggle.setX(mixPreview.getChildAt(0).getRight() - rightListToggle.getWidth());
+        }
+    }
+
+    private void updateMixPreview() {
+        if (mixPreview == null) {
+            return;
+        }
+        PLVStreamerMixLayoutV2 source = streamerPresenter.getData().getMixLayout().getValue();
+        if (source != null) {
+            // 画布通知可能先于共享状态的 LiveData，避免首帧覆盖共享前的预览尺寸。
+            boolean sharing = streamerPresenter.isScreenSharing()
+                    || Boolean.TRUE.equals(streamerPresenter.getData().getIsStartShareScreen().getValue());
+            mixPreview.setMixLayout(source, sharing, previewLandscape);
+            updateRightListToggle();
+        }
+    }
+
+    private void updateRightListToggle() {
+        boolean visible = mixPreview.isRightList() && streamerAdapter.getMixPositions().size() > 1;
+        rightListToggle.setVisibility(visible ? VISIBLE : GONE);
+        if (!visible && rightListToggle.isSelected()) {
+            rightListToggle.setSelected(false);
+            rightListToggle.setRotation(0F);
+            mixPreview.setCollapsed(false);
+        }
+    }
+
     /**
      * 当人员变动时更新连麦布局。
      * 加了延迟防止过于频繁地刷新
      */
     private void updateLinkMicLayoutListOnChange() {
+        if (mixPreview != null) {
+            updateRightListToggle();
+            return;
+        }
         if (updateLinkmicLayoutRunnable == null) {
             updateLinkmicLayoutRunnable = new Runnable() {
                 @Override
                 public void run() {
                     updateStreamerLayoutRatio();
                     updateLinkMicListLayout();
-                    updateOneToMoreLinkMicLayout();
                     updatePlaceholderLayout();
                 }
             };
@@ -1206,47 +1228,6 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
     // </editor-fold>
 
     // <editor-fold defaultstate="collapsed" desc="连麦模式切换">
-
-    /**
-     * 主讲模式下，切换item到第一画面
-     */
-    private void exchangeItemToMain(int position){
-        if(streamerAdapter.getItemType() == PLVSAStreamerAdapter.ITEM_TYPE_ONE_TO_MORE){
-            int lastPosition = streamerAdapter.getHideItemIndex();
-            streamerAdapter.setItemHide(position);
-            streamerAdapter.updateMainViewHolder();
-            streamerAdapter.notifyItemChanged(lastPosition);
-            streamerAdapter.notifyItemChanged(position);
-        }
-    }
-
-    /**
-     * 切换为平铺模式
-     */
-    private void changeToTiled(){
-        //把MainView释放
-        plvsaStreamerRvLayout.clearMainView();
-        streamerAdapter.releaseMainViewHolder();
-        mainView = null;
-        plvsaStreamerRvLayout.setMainViewVisibility(View.GONE);
-        //切换模式
-        plvsaStreamerRvLayout.changeMode(PLVMultiModeRecyclerViewLayout.MODE_TILED);
-        //重置默认item不隐藏
-        streamerAdapter.setItemHide(-1);
-        updateLinkMicListLayout();
-    }
-
-    /**
-     * 切换为一对多的主讲模式
-     */
-    private void changeToOneToMore(){
-        //切换模式
-        plvsaStreamerRvLayout.changeMode(PLVMultiModeRecyclerViewLayout.MODE_ONE_TO_MORE);
-        plvsaStreamerRvLayout.setMainViewVisibility(View.VISIBLE);
-        //讲师默认首位故此隐藏0
-        streamerAdapter.setItemHide(0);
-        updateOneToMoreLinkMicLayout();
-    }
 
     /**
      * 切换到占位模式，适用于嘉宾登录时讲师占位
@@ -1290,11 +1271,13 @@ public class PLVSAStreamerLayout extends FrameLayout implements IPLVSAStreamerLa
     }
 
     private void updateOnOrientationChanged(boolean isLandscape) {
+        previewLandscape = isLandscape;
         if (isLandscape) {
             streamerPresenter.setPushPictureResolutionType(PLVLinkMicConstant.PushPictureResolution.RESOLUTION_LANDSCAPE);
         } else {
             streamerPresenter.setPushPictureResolutionType(PLVLinkMicConstant.PushPictureResolution.RESOLUTION_PORTRAIT);
         }
+        updateMixPreview();
         if (!isLandscape && plvsaStreamerRvLayout.getCurrentMode() == PLVMultiModeRecyclerViewLayout.MODE_PLACEHOLDER) {
             linkMicBgIv.setVisibility(View.VISIBLE);
         }

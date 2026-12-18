@@ -59,6 +59,7 @@ import com.plv.livescenes.access.PLVUserAbility;
 import com.plv.livescenes.access.PLVUserAbilityManager;
 import com.plv.livescenes.access.PLVUserRole;
 import com.plv.livescenes.streamer.IPLVStreamerManager;
+import com.plv.livescenes.streamer.model.PLVTrialLiveLimitException;
 import com.plv.livescenes.streamer.config.PLVStreamerConfig;
 import com.plv.socket.event.linkmic.PLVJoinAnswerSEvent;
 import com.plv.socket.event.linkmic.PLVJoinResponseSEvent;
@@ -516,6 +517,10 @@ public class PLVLSStreamerLayout extends FrameLayout implements IPLVLSStreamerLa
         @Override
         public void onStreamerError(final int errorCode, final Throwable throwable) {
             super.onStreamerError(errorCode, throwable);
+            // 由 Activity 关闭当前页，再统一 Toast 提示。
+            if (throwable instanceof PLVTrialLiveLimitException) {
+                return;
+            }
             post(new Runnable() {
                 @Override
                 public void run() {

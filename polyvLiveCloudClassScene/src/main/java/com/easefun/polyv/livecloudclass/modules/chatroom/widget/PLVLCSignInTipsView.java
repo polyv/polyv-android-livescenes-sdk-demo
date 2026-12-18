@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.easefun.polyv.livecloudclass.R;
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.PLVStringTruncator;
 import com.plv.foundationsdk.log.PLVCommonLog;
 import com.plv.livescenes.access.PLVChannelFeature;
@@ -18,16 +19,18 @@ import com.plv.livescenes.access.PLVChannelFeatureManager;
 import com.plv.livescenes.chatroom.PLVViewerNameMaskMapper;
 import com.plv.livescenes.model.PLVLiveClassDetailVO;
 import com.plv.socket.event.interact.PLVSignInTimesEvent;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
+import com.plv.socket.user.PLVUserLevel;
 
 import io.reactivex.Observable;
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.disposables.Disposable;
 import io.reactivex.functions.Consumer;
 import io.reactivex.schedulers.Schedulers;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class PLVLCSignInTipsView extends FrameLayout {
     private static final String TAG = "PLVLCSignInTipsView";
@@ -77,6 +80,7 @@ public class PLVLCSignInTipsView extends FrameLayout {
         }
 
         SpannableStringBuilder span;
+        List<PLVUserLevel> levels = Collections.emptyList();
         if (eventList.size() >= 10) {
             StringBuilder stringBuilder = new StringBuilder();
             int lf = 0;
@@ -112,13 +116,14 @@ public class PLVLCSignInTipsView extends FrameLayout {
             eventList.clear();
         } else {
             PLVSignInTimesEvent event = eventList.remove(0);
+            levels = event.getUserLevels();
             String viewerName = maskViewerName(event);
             viewerName = PLVStringTruncator.truncateToMax6ChineseWidth(viewerName);
             String fullText = String.format("%s 签到成功", viewerName);
             if (classDetailVO != null && classDetailVO.getData() != null) {
                 fullText = classDetailVO.getData().getCheckinInteractionEffectTip(viewerName);
             }
-            span = new SpannableStringBuilder(fullText);
+            span = PLVUserBadgeRenderer.levels(textTv, levels, true).append(fullText);
 
             /**
              * ///暂时保留该代码
@@ -126,6 +131,7 @@ public class PLVLCSignInTipsView extends FrameLayout {
              */
          }
         final SpannableStringBuilder finalSpan = span;
+        final List<PLVUserLevel> finalLevels = levels;
 
         acceptDisposable = Observable.just(1)
                 .observeOn(AndroidSchedulers.mainThread())
@@ -133,6 +139,7 @@ public class PLVLCSignInTipsView extends FrameLayout {
                     @Override
                     public void accept(Integer integer) throws Exception {
                         setVisibility(View.VISIBLE);
+                        PLVUserBadgeRenderer.applyEffectBackground(textTv, finalLevels);
                         textTv.setText(finalSpan);
                         TranslateAnimation animation = new TranslateAnimation(-getWidth(), 0f, 0f, 0f);
                         animation.setDuration(500);

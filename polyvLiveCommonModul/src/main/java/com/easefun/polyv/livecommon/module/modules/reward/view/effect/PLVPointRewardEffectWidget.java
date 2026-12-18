@@ -16,14 +16,19 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import com.easefun.polyv.livecommon.R;
+import com.easefun.polyv.livecommon.module.modules.chatroom.badge.PLVUserBadgeRenderer;
 import com.easefun.polyv.livecommon.module.utils.imageloader.PLVImageLoader;
 import com.plv.foundationsdk.rx.PLVTimer;
 import com.plv.foundationsdk.utils.PLVAppUtils;
+import com.plv.livescenes.chatroom.PLVChatUserUtils;
 import com.plv.socket.event.chat.PLVRewardEvent;
+import com.plv.socket.user.PLVUserLevel;
 import com.plv.thirdpart.blankj.utilcode.util.ConvertUtils;
 import com.plv.thirdpart.blankj.utilcode.util.ScreenUtils;
 
 import io.reactivex.functions.Consumer;
+
+import java.util.List;
 
 /**
  * date: 2019-12-05
@@ -205,7 +210,8 @@ public class PLVPointRewardEffectWidget extends FrameLayout {
         String rewardContent = event.getContent().getRewardContent();
         String nickname = event.getContent().getUnick();
 
-        tvNickName.setText(nickname);
+        List<PLVUserLevel> levels = PLVChatUserUtils.rewardLevels(event);
+        tvNickName.setText(PLVUserBadgeRenderer.levels(tvNickName, levels, true).append(nickname));
         loadImage(goodImageUrl, ivGoodImage);
 
         if (goodNum > 1) {

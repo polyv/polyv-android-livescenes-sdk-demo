@@ -93,6 +93,10 @@ public class PLVTrackLogHelper {
     /**
      * 追踪上报商品卡片点击事件，当点击商品卡片时，则会上报
      */
+    public static void trackClickProductHotBanner(IPLVLiveRoomDataManager room, PLVProductContentBean product) {
+        PLVTrackLog.getInstance().reportClickProductPushEvent(getTrackLogBaseData(room), product, "hotBanner");
+    }
+
     public static void trackClickProductPush(IPLVLiveRoomDataManager liveRoomDataManager, PLVProductContentBean productContentBean) {
         PLVTrackLog.TrackLogBaseData trackLogBaseData = getTrackLogBaseData(liveRoomDataManager);
         // 上报商品卡片点击事件

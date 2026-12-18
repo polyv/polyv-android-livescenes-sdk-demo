@@ -34,11 +34,13 @@ import com.plv.foundationsdk.log.PLVCommonLog;
 import com.plv.foundationsdk.utils.PLVAppUtils;
 import com.plv.livescenes.access.PLVUserAbilityManager;
 import com.plv.livescenes.access.PLVUserRole;
+import com.plv.livescenes.streamer.mix.PLVRTCMixUser;
 import com.plv.socket.user.PLVSocketUserBean;
 import com.plv.socket.user.PLVSocketUserConstant;
 
 import net.polyv.android.common.libs.lang.ui.ViewsKt;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import kotlin.jvm.functions.Function1;
@@ -52,6 +54,7 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
 
     private static final boolean SHOW_MEMBER_LINKMIC_DURATION_FOR_TEACHER = true;
 
+    public static final int ITEM_TYPE_MIX_PREVIEW = 20;
     public static final int ITEM_TYPE_DEFAULT = -1;
     public static final int ITEM_TYPE_ONLY_TEACHER = 1;
     //一对一，两人
@@ -115,17 +118,25 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
     // </editor-fold>
 
     // <editor-fold defaultstate="collapsed" desc="API - 实现RecyclerView.Adapter定义的方法">
+    @Override
+    public int getItemViewType(int position) {
+        if (itemType == ITEM_TYPE_MIX_PREVIEW && getItemCount() == 1) {
+            return ITEM_TYPE_ONLY_TEACHER;
+        }
+        return itemType;
+    }
+
     @NonNull
     @Override
     public StreamerItemViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         int resId;
-        if (itemType == ITEM_TYPE_ONLY_TEACHER) {
+        if (viewType == ITEM_TYPE_ONLY_TEACHER) {
             resId = R.layout.plvsa_streamer_recycler_view_teacher_item;
         } else {
             resId = R.layout.plvsa_streamer_recycler_view_multi_item;
         }
         View itemView = LayoutInflater.from(parent.getContext()).inflate(resId, parent, false);
-        return new StreamerItemViewHolder(itemView);
+        return new StreamerItemViewHolder(itemView, viewType);
     }
 
     @Override
@@ -170,11 +181,12 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
         holder.itemView.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                if (itemType != ITEM_TYPE_ONLY_TEACHER && event.getAction() == MotionEvent.ACTION_DOWN) {
+                if (holder.getItemViewType() != ITEM_TYPE_ONLY_TEACHER && event.getAction() == MotionEvent.ACTION_DOWN) {
                     currentTouchItemViewHolder = holder;
                     isClickMainViewHolder = false;
                 }
-                return false;
+                // 悬浮窗消费触摸，避免底层第一画面覆盖当前选中的成员。
+                return itemType == ITEM_TYPE_MIX_PREVIEW;
             }
         });
 
@@ -227,8 +239,8 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
         updatePermissionChange(holder, itemDataBean);
 
         //更新屏幕共享占位图显示状态
+        holder.plvsaScreenSharePlaceholderView.setVisibility(isMe && isScreenShare ? View.VISIBLE : View.INVISIBLE);
         if (isMe) {
-            holder.plvsaScreenSharePlaceholderView.setVisibility(isScreenShare ? View.VISIBLE : View.INVISIBLE);
             holder.streamerScreenShareStopTv.setOnTouchListener(new View.OnTouchListener() {
                 @Override
                 public boolean onTouch(View v, MotionEvent event) {
@@ -341,6 +353,10 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
     public void onViewRecycled(@NonNull StreamerItemViewHolder holder) {
         super.onViewRecycled(holder);
 
+        if (holder == myselfViewHolder) {
+            myselfViewHolder = null;
+            myselfDataBean = null;
+        }
         final boolean renderViewSwitchedToElsewhere = holder.switchViewAnchorLayout != null && holder.switchViewAnchorLayout.isViewSwitched();
         //标记view重新创建
         if (holder.renderView != null && !renderViewSwitchedToElsewhere) {
@@ -374,6 +390,20 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
     //设置数据源
     public void setDataList(List<PLVLinkMicItemDataBean> dataList) {
         this.dataList = dataList;
+    }
+
+    /** 保留原 adapter 位置，静音、设为第一画面等操作仍按 streamerList 下标执行。 */
+    public List<Integer> getMixPositions() {
+        List<Integer> positions = new ArrayList<>();
+        List<PLVLinkMicItemDataBean> users = getFilteredDataList();
+        if (users != null) {
+            for (int i = 0; i < users.size(); i++) {
+                if (!PLVRTCMixUser.isSipUser(users.get(i).getLinkMicId())) {
+                    positions.add(i);
+                }
+            }
+        }
+        return positions;
     }
 
     //更新关闭视频
@@ -891,7 +921,7 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
 
         private String lastBindVideoLinkMicId = null;
 
-        public StreamerItemViewHolder(final View itemView) {
+        public StreamerItemViewHolder(final View itemView, int viewType) {
             super(itemView);
             switchViewAnchorLayout = itemView.findViewById(R.id.plvsa_streamer_anchor_view);
             plvsaStreamerRoundRectLy = itemView.findViewById(R.id.plvsa_streamer_round_rect_ly);
@@ -908,7 +938,16 @@ public class PLVSAStreamerAdapter extends RecyclerView.Adapter<PLVSAStreamerAdap
             streamerLinkmicDurationLayout = itemView.findViewById(R.id.plvsa_streamer_linkmic_duration_layout);
             streamerMediaOverlayContainer = itemView.findViewById(R.id.plvsa_streamer_media_overlay_container);
 
-            if (plvsaStreamerRoundRectLy != null) {
+            if (viewType == ITEM_TYPE_MIX_PREVIEW && switchViewAnchorLayout != null) {
+                // 多人模板原来的固定比例会覆盖画布给出的格子尺寸。
+                ((View) plvsaStreamerRoundRectLy.getParent()).getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
+                ConstraintLayout.LayoutParams overlay = (ConstraintLayout.LayoutParams) streamerMediaOverlayContainer.getLayoutParams();
+                overlay.dimensionRatio = null;
+                overlay.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                ConstraintLayout.LayoutParams lp = (ConstraintLayout.LayoutParams) plvsaStreamerRoundRectLy.getLayoutParams();
+                lp.dimensionRatio = null;
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            } else if (plvsaStreamerRoundRectLy != null) {
                 plvsaStreamerRoundRectLy.setOnOrientationChangedListener(new PLVRoundRectLayout.OnOrientationChangedListener() {
                     @Override
                     public void onChanged(boolean isPortrait) {

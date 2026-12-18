@@ -84,6 +84,8 @@ import com.plv.livescenes.streamer.listener.PLVStreamerEventListener;
 import com.plv.livescenes.streamer.listener.PLVStreamerListener;
 import com.plv.livescenes.streamer.manager.PLVStreamerManagerFactory;
 import com.plv.livescenes.streamer.mix.PLVRTCMixUser;
+import com.plv.livescenes.streamer.mix.PLVStreamerMixLayoutV2;
+import com.plv.livescenes.streamer.model.PLVTrialLiveLimitException;
 import com.plv.livescenes.streamer.transfer.PLVStreamerInnerDataTransfer;
 import com.plv.socket.event.PLVEventHelper;
 import com.plv.socket.event.linkmic.PLVJoinResponseSEvent;
@@ -329,11 +331,17 @@ public class PLVStreamerPresenter implements IPLVStreamerContract.IStreamerPrese
         }
 
         final PLVLinkMicEngineParam param = new PLVLinkMicEngineParam()
+                .setMixLayoutV2Enabled(true)
                 .setChannelId(liveRoomDataManager.getConfig().getChannelId())
                 .setViewerId(liveRoomDataManager.getConfig().getUser().getViewerId())
                 .setViewerType(liveRoomDataManager.getConfig().getUser().getViewerType())
                 .setNickName(liveRoomDataManager.getConfig().getUser().getViewerName());
         streamerManager.initEngine(param, new PLVStreamerListener() {
+            @Override
+            public void onMixLayoutChanged(PLVStreamerMixLayoutV2 layout) {
+                streamerData.postMixLayout(layout);
+            }
+
             @Override
             public void onStreamerEngineCreatedSuccess() {
                 PLVCommonLog.d(TAG, "推流和连麦初始化成功");// no need i18n
@@ -411,7 +419,12 @@ public class PLVStreamerPresenter implements IPLVStreamerContract.IStreamerPrese
                 }
 
                 if (streamerStatus != STREAMER_STATUS_STOP) {
-                    stopLiveStream();
+                    if (streamerStatus == STREAMER_STATUS_START && throwable instanceof PLVTrialLiveLimitException) {
+                        // 开播前被拦截，无需发送下课事件。
+                        streamerStatus = STREAMER_STATUS_STOP;
+                    } else {
+                        stopLiveStream();
+                    }
                     callbackToView(new ViewRunnable() {
                         @Override
                         public void run(@NonNull IPLVStreamerContract.IStreamerView view) {
@@ -670,6 +683,7 @@ public class PLVStreamerPresenter implements IPLVStreamerContract.IStreamerPrese
         if (!isInitStreamerManager()) {
             return;
         }
+        streamerData.postMixBackgroundUrl(mixBackground.getUrl());
         streamerManager.setMixBackgroundImageUrl(mixBackground.getUrl());
     }
 

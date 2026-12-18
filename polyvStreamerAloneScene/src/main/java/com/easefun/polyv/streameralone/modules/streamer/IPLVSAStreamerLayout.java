@@ -58,11 +58,6 @@ public interface IPLVSAStreamerLayout {
     void scaleStreamerView(PLVLinkMicItemDataBean itemDataBean, float scaleFactor);
 
     /**
-     * 切换连麦布局类型
-     */
-    void changeLinkMicLayoutType();
-
-    /**
      * 设置推流码率
      *
      * @param bitrate 码率

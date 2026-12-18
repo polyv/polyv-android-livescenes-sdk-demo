@@ -326,6 +326,7 @@ public class PLVSAStreamerHomeFragment extends PLVBaseFragment implements View.O
     }
 
     public void updateLinkMicLayoutTypeVisibility(boolean isShow) {
+        isShow = isShow && moreLayout.canChangeMixLayout();
         if(isShow && !loadStatus()){
             plvsaToolBarLinkmicTypeTip.setVisibility(View.VISIBLE);
             saveStatus();
@@ -584,10 +585,7 @@ public class PLVSAStreamerHomeFragment extends PLVBaseFragment implements View.O
         } else if (id == R.id.plvsa_tool_bar_linkmic_type_iv) {
             plvsaToolBarLinkmicTypeTip.setVisibility(View.INVISIBLE);
             if (PLVDebounceClicker.tryClick(this, 800)) {
-                v.setSelected(!v.isSelected());
-                if (onViewActionListener != null) {
-                    onViewActionListener.onChangeLinkMicLayoutType();
-                }
+                moreLayout.openMixLayout();
             }
         } else if (id == toolBarCommodityControlIv.getId()) {
             commodityControlLayout.show();
@@ -625,11 +623,6 @@ public class PLVSAStreamerHomeFragment extends PLVBaseFragment implements View.O
         void onStopLive();
 
         boolean showCleanUpLayout();
-
-        /**
-         * 改变连麦布局类型
-         */
-        void onChangeLinkMicLayoutType();
 
         void onLinkMicMediaTypeUpdate(boolean isVideoLinkMicType, boolean isOpen);
 

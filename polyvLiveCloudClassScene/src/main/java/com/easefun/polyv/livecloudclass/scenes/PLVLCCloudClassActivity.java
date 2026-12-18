@@ -598,6 +598,15 @@ public class PLVLCCloudClassActivity extends PLVBaseActivity implements IPLVMenu
         // 初始化横屏聊天室布局
         chatLandscapeLayout = mediaLayout.getChatLandscapeLayout();
         chatLandscapeLayout.init(livePageMenuLayout.getChatCommonMessageList());
+        chatLandscapeLayout.initProductHotBanner(liveRoomDataManager, product -> {
+            if (product.isPositionProduct()) {
+                PLVShowJobDetailEvent event = new PLVShowJobDetailEvent();
+                event.setData(product);
+                if (popoverLayout != null) { popoverLayout.getInteractLayout().onShowJobDetail(event); }
+            } else {
+                com.easefun.polyv.livecloudclass.modules.pagemenu.commodity.PLVLCCommodityDetailActivity.start(this, product.getLinkByType(), liveRoomDataManager);
+            }
+        });
         // 初始化评论上墙View
         toTopView = mediaLayout.getToTopView();
 

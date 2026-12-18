@@ -516,4 +516,23 @@
         android:layout_marginBottom="14dp"
         android:layout_marginEnd="12dp" />
 
+    <com.easefun.polyv.livecommon.module.modules.chatroom.atmosphere.PLVCommentAtmosphereView
+        android:id="@+id/plv_comment_atmosphere"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="26dp"
+        android:layout_above="@id/chat_msg_vp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="96dp"
+        android:layout_marginBottom="8dp" />
+
+    <com.easefun.polyv.livecommon.module.modules.commodity.hotbanner.PLVProductHotBannerView
+        android:id="@+id/plv_product_hot_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        android:layout_above="@id/plv_comment_atmosphere"
+        android:layout_marginBottom="6dp"
+        android:layout_marginEnd="80dp" />
+
 </RelativeLayout>

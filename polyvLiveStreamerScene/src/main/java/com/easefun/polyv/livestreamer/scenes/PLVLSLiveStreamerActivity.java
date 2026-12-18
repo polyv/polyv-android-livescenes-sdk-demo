@@ -21,6 +21,7 @@ import com.easefun.polyv.livecommon.module.modules.di.PLVCommonModule;
 import com.easefun.polyv.livecommon.module.modules.interact.IPLVStreamerIARLayout;
 import com.easefun.polyv.livecommon.module.modules.interact.IPLVStreamerInteractLayout;
 import com.easefun.polyv.livecommon.module.modules.streamer.model.PLVMemberItemDataBean;
+import com.easefun.polyv.livecommon.module.modules.streamer.view.PLVAbsStreamerView;
 import com.easefun.polyv.livecommon.module.modules.streamer.model.PLVStreamerControlLinkMicAction;
 import com.easefun.polyv.livecommon.module.modules.streamer.model.enums.PLVStreamerMixBackground;
 import com.easefun.polyv.livecommon.module.utils.PLVComplianceReminderHelper;
@@ -62,6 +63,7 @@ import com.plv.livescenes.access.PLVUserAbilityManager;
 import com.plv.livescenes.access.PLVUserRole;
 import com.plv.livescenes.config.PLVLiveChannelType;
 import com.plv.livescenes.streamer.config.PLVStreamerConfig;
+import com.plv.livescenes.streamer.model.PLVTrialLiveLimitException;
 import com.plv.livescenes.streamer.linkmic.IPLVLinkMicEventSender;
 import com.plv.socket.user.PLVSocketUserConstant;
 
@@ -606,6 +608,20 @@ public class PLVLSLiveStreamerActivity extends PLVBaseActivity {
 
     // <editor-fold defaultstate="collapsed" desc="设置布局回调 - 推流和连麦">
     private void observeStreamerLayout() {
+        plvlsStreamerLy.getStreamerPresenter().registerView(new PLVAbsStreamerView() {
+            @Override
+            public void onStreamerError(int errorCode, final Throwable throwable) {
+                if (!(throwable instanceof PLVTrialLiveLimitException) || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                // Presenter 已停止推流，关闭当前页后提示，不重复停播。
+                finish();
+                PLVToast.Builder.context(PLVLSLiveStreamerActivity.this)
+                        .setText(throwable.getMessage())
+                        .build()
+                        .show();
+            }
+        });
         //监听推流状态变化
         plvlsStreamerLy.addOnStreamerStatusListener(new IPLVOnDataChangedListener<Boolean>() {
             @Override

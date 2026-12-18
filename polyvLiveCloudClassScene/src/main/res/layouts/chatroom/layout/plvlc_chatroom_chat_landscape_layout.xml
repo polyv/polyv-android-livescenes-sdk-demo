@@ -26,4 +26,14 @@
         android:textColor="#FF786D"
         android:textSize="12sp"
         android:visibility="gone" />
+    <com.easefun.polyv.livecommon.module.modules.commodity.hotbanner.PLVProductHotBannerView
+        android:id="@+id/plv_product_hot_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp" />
+    <com.easefun.polyv.livecommon.module.modules.chatroom.atmosphere.PLVCommentAtmosphereView
+        android:id="@+id/plv_comment_atmosphere"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="26dp" />
 </merge>

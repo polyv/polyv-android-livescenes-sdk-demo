@@ -764,6 +764,10 @@ public class PLVLCLivePageMenuLayout extends FrameLayout implements IPLVLCLivePa
             }
             chatFragment.setIsLiveType(liveRoomDataManager.getConfig().isLive());
             chatFragment.setOnViewActionListener(new PLVLCChatFragment.OnViewActionListener() {
+                @Override public void onShowJobDetail(PLVShowJobDetailEvent event) {
+                    if (onViewActionListener != null) { onViewActionListener.onShowJobDetail(event); }
+                }
+
                 @Override
                 public void onShowBulletinAction() {
                     if (onViewActionListener != null) {

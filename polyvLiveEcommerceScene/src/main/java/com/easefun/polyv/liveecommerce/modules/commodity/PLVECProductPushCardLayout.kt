@@ -100,6 +100,7 @@ class PLVECProductPushCardLayout @JvmOverloads constructor(
 
         viewModel.productClickTimesLiveData.observe(context as LifecycleOwner, Observer { clickTimes ->
             clickTimes ?: return@Observer
+            if (clickTimes.productId != viewModel.commodityUiStateLiveData.value?.productContentBeanPushToShow?.productId) return@Observer
             pushCardLayout?.bindClickTimes(clickTimes, isProductHotEffectEnabled)
         })
     }
@@ -383,7 +384,7 @@ private class ImageProductCard(context: Context) : AbsCardLayout(context) {
     }
 
     override fun bindClickTimes(clickTimesEvent: PLVProductClickTimesEvent, isProductHotEffectEnabled: Boolean) {
-        productPushHotEffectLayout.visibility = if (isProductHotEffectEnabled) View.VISIBLE else View.GONE
+        productPushHotEffectLayout.visibility = if (isProductHotEffectEnabled && clickTimesEvent.times > 0) View.VISIBLE else View.GONE
         bindHotEffectCount(productPushHotEffectMultiplyTv, productPushHotEffectCountTv, clickTimesEvent)
     }
 }
@@ -435,7 +436,7 @@ private class NoImageProductCard(context: Context) : AbsCardLayout(context) {
     }
 
     override fun bindClickTimes(clickTimesEvent: PLVProductClickTimesEvent, isProductHotEffectEnabled: Boolean) {
-        productPushHotEffectLayout.visibility = if (isProductHotEffectEnabled) View.VISIBLE else View.GONE
+        productPushHotEffectLayout.visibility = if (isProductHotEffectEnabled && clickTimesEvent.times > 0) View.VISIBLE else View.GONE
         bindHotEffectCount(productPushHotEffectMultiplyTv, productPushHotEffectCountTv, clickTimesEvent)
     }
 
