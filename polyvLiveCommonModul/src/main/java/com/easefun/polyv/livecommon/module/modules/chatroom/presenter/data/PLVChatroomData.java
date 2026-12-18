@@ -1,8 +1,8 @@
 package com.easefun.polyv.livecommon.module.modules.chatroom.presenter.data;
 
 import com.easefun.polyv.livecommon.module.modules.chatroom.behavior.PLVChatBehaviorReminder;
-import android.arch.lifecycle.LiveData;
-import android.arch.lifecycle.MutableLiveData;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 import android.util.Pair;
 
 import com.easefun.polyv.livescenes.model.PolyvChatFunctionSwitchVO;

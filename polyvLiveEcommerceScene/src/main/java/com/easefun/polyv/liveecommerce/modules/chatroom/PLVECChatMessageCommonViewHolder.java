@@ -1,7 +1,7 @@
 package com.easefun.polyv.liveecommerce.modules.chatroom;
 
 import android.graphics.Color;
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
